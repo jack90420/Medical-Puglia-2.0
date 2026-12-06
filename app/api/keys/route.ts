@@ -2,6 +2,8 @@ import { NextResponse } from 'next/server'
 import { createClient } from '@/app/utils/supabase/server'
 import { encryptApiKey } from '@/app/utils/encryption'
 
+export const dynamic = 'force-dynamic'
+
 export async function POST(request: Request) {
   try {
     const supabase = await createClient()
@@ -30,26 +32,38 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Profilo non valido o non autorizzato' }, { status: 403 })
     }
 
-    // Cifra la chiave con AES-256-GCM
-    const chiave_cifrata = encryptApiKey(api_key)
+    const chiaveCifrata = encryptApiKey(api_key)
 
-    // Upsert in user_api_keys
-    const { error: upsertError } = await supabase
-      .from('user_api_keys')
-      .upsert({
-        profilo_id,
-        provider,
-        chiave_cifrata,
-        modello_preferito: modello_preferito || 'anthropic/claude-3.5-sonnet'
-      }, { onConflict: 'profilo_id,provider' })
+    // Controlla se esiste già una chiave per questo profilo e provider
+    const { data: existingKey } = await supabase
+      .from('api_keys')
+      .select('id')
+      .eq('profilo_id', profilo_id)
+      .eq('provider', provider)
+      .single()
 
-    if (upsertError) {
-      return NextResponse.json({ error: upsertError.message }, { status: 500 })
+    if (existingKey) {
+      await supabase
+        .from('api_keys')
+        .update({
+          chiave_cifrata: chiaveCifrata,
+          modello_preferito: modello_preferito || 'anthropic/claude-3.5-sonnet',
+          aggiornato_at: new Date().toISOString()
+        })
+        .eq('id', existingKey.id)
+    } else {
+      await supabase
+        .from('api_keys')
+        .insert({
+          profilo_id: profilo_id,
+          provider: provider,
+          chiave_cifrata: chiaveCifrata,
+          modello_preferito: modello_preferito || 'anthropic/claude-3.5-sonnet'
+        })
     }
 
-    return NextResponse.json({ success: true, message: 'Chiave API salvata e cifrata con successo' })
-  } catch (err: any) {
-    console.error('Errore salvataggio chiave:', err)
-    return NextResponse.json({ error: err.message || 'Errore interno' }, { status: 500 })
+    return NextResponse.json({ success: true, message: 'Chiave API salvata con successo.' })
+  } catch (e: any) {
+    return NextResponse.json({ success: false, error: e.message }, { status: 500 })
   }
 }
