@@ -1,7 +1,0 @@
-[build]
-  command = "npm cache clean --force && npm install && npm run build"
-  publish = ".next"
-
-[build.environment]
-  NODE_VERSION = "22"
-  NETLIFY_NEXT_PLUGIN_SKIP_VULNERABILITY_CHECK = "true"

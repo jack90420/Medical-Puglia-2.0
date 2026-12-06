@@ -34,7 +34,8 @@ export async function updateSession(request: NextRequest) {
   const url = request.nextUrl.clone()
   const pathname = url.pathname
 
-  const isPublicRoute = pathname.startsWith('/login') ||
+  const isPublicRoute = pathname === '/' ||
+                        pathname.startsWith('/login') ||
                         pathname.startsWith('/registrati') ||
                         pathname.startsWith('/password-dimenticata') ||
                         pathname.startsWith('/reimposta-password') ||
@@ -49,8 +50,8 @@ export async function updateSession(request: NextRequest) {
     return NextResponse.redirect(url)
   }
 
-  if (user && (pathname === '/login' || pathname === '/registrati')) {
-    url.pathname = '/'
+  if (user && (pathname === '/login' || pathname === '/registrati' || pathname === '/password-dimenticata')) {
+    url.pathname = '/diario'
     return NextResponse.redirect(url)
   }
 

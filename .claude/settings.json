@@ -1,0 +1,10 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(netlify *)",
+      "Bash(npx netlify *)",
+      "Bash(vercel *)",
+      "Bash(npx vercel *)"
+    ]
+  }
+}

@@ -30,3 +30,5 @@
 # Capacitor
 /android-app/android/
 /android-app/ios/
+
+.vercel
