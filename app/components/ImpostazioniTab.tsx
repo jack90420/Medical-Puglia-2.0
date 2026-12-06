@@ -54,44 +54,34 @@ export default function ImpostazioniTab({ profilo, onProfiloUpdated }: { profilo
       <div className="bg-slate-800 p-5 rounded-2xl border border-slate-700 space-y-4">
         <div className="flex items-center gap-2">
           <Key className="w-5 h-5 text-amber-400" />
-          <h2 className="font-bold text-lg text-slate-200">Configurazione AI & OpenRouter</h2>
+          <h2 className="font-bold text-lg text-slate-200">Configurazione AI & Modelli</h2>
         </div>
         <p className="text-xs text-slate-400">
-          Collega la tua chiave OpenRouter per abilitare le stime nutrizionali intelligenti via chat. La chiave viene cifrata con AES-256-GCM sul server.
+          Configura il modello AI preferito e inserisci la tua chiave API (OpenRouter o Antigravity). Viene cifrata con AES-256-GCM sul server.
         </p>
-
-        <div className="bg-slate-900/60 p-3 rounded-xl border border-slate-700/60 space-y-2">
-          <p className="text-xs font-semibold text-emerald-400 flex items-center gap-1">
-            <ShieldCheck className="w-4 h-4" /> Guida rapida OpenRouter
-          </p>
-          <ol className="text-xs text-slate-300 list-decimal list-inside space-y-1">
-            <li>Vai su <a href="https://openrouter.ai" target="_blank" rel="noreferrer" className="text-sky-400 underline inline-flex items-center gap-0.5">OpenRouter.ai <ExternalLink className="w-3 h-3" /></a> e crea un account gratuito.</li>
-            <li>Genera una chiave API nella sezione Keys.</li>
-            <li>Incollala qui sotto e salva.</li>
-          </ol>
-        </div>
 
         <form onSubmit={handleSaveApiKey} className="space-y-3">
           <div>
-            <label className="text-xs text-slate-400">Chiave API OpenRouter (sk-or-v1-...)</label>
+            <label className="text-xs text-slate-400">Chiave API (OpenRouter / Antigravity)</label>
             <input
               type="password"
               value={apiKeyInput}
               onChange={e => setApiKeyInput(e.target.value)}
-              placeholder="sk-or-v1-..."
+              placeholder="sk-or-v1-... o chiave Antigravity"
               required
               className="w-full mt-1 bg-slate-900 border border-slate-700 rounded-xl px-4 py-3 text-sm text-slate-100 focus:outline-none focus:border-emerald-500 font-mono"
             />
           </div>
           <div>
-            <label className="text-xs text-slate-400">Modello Preferito</label>
+            <label className="text-xs text-slate-400">Modello / Provider AI</label>
             <select
               value={modelInput}
               onChange={e => setModelInput(e.target.value)}
               className="w-full mt-1 bg-slate-900 border border-slate-700 rounded-xl px-4 py-3 text-sm text-slate-100 focus:outline-none focus:border-emerald-500"
             >
-              <option value="anthropic/claude-3.5-sonnet">Claude 3.5 Sonnet (Consigliato)</option>
-              <option value="google/gemini-2.5-flash">Gemini 2.5 Flash (Veloce / Gratuito)</option>
+              <option value="antygravity/claude-5">Antygravity (Claude 5 / Sonnet)</option>
+              <option value="anthropic/claude-3.5-sonnet">Claude 3.5 Sonnet (OpenRouter)</option>
+              <option value="google/gemini-2.5-flash">Gemini 2.5 Flash</option>
               <option value="openai/gpt-4o">GPT-4o</option>
             </select>
           </div>
