@@ -1,6 +1,4 @@
-/** @type {import('next').main} */
-const nextConfig = {
-  /* config options here */
-};
+/** @type {import('next').NextConfig} */
+const nextConfig = {};
 
 module.exports = nextConfig;

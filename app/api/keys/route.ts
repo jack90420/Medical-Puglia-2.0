@@ -2,8 +2,6 @@ import { NextResponse } from 'next/server'
 import { createClient } from '@/app/utils/supabase/server'
 import { encryptApiKey } from '@/app/utils/encryption'
 
-export const dynamic = 'force-dynamic'
-
 export async function POST(request: Request) {
   try {
     const supabase = await createClient()
@@ -20,7 +18,6 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Parametri mancanti' }, { status: 400 })
     }
 
-    // Verifica che il profilo appartenga all'utente loggato
     const { data: profilo, error: profError } = await supabase
       .from('profili')
       .select('id')
@@ -34,7 +31,6 @@ export async function POST(request: Request) {
 
     const chiaveCifrata = encryptApiKey(api_key)
 
-    // Controlla se esiste già una chiave per questo profilo e provider
     const { data: existingKey } = await supabase
       .from('api_keys')
       .select('id')
