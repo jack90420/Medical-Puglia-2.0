@@ -1,4 +1,4 @@
-import type { Metadata, Viewport } from 'next'
+import type { Metadata } from 'next'
 import { Inter } from 'next/font/google'
 import './globals.css'
 
@@ -8,10 +8,10 @@ export const metadata: Metadata = {
   title: 'Diario Alimentare AI',
   description: 'App alimentare stile Yazio con intelligenza artificiale',
   manifest: '/manifest.json',
+  themeColor: '#0f172a',
 }
 
-export const viewport: Viewport = {
-  themeColor: '#0f172a',
+export const viewport = {
   width: 'device-width',
   initialScale: 1,
   maximumScale: 1,
@@ -24,10 +24,8 @@ export default function RootLayout({
   children: React.ReactNode
 }) {
   return (
-    <html lang="it" className="dark">
-      <body className={`${inter.className} bg-slate-900 text-slate-100 antialiased`}>
-        {children}
-      </body>
+    <html lang="it">
+      <body className={inter.className}>{children}</body>
     </html>
   )
 }
