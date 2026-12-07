@@ -21,7 +21,7 @@ export default function PasswordDimenticataPage() {
     setSuccess(null)
 
     const { error: resetError } = await supabase.auth.resetPasswordForEmail(email, {
-      redirectTo: `${window.location.origin}/reimposta-password`,
+      redirectTo: `${window.location.origin}/auth/callback?next=/reimposta-password`,
     })
 
     if (resetError) {
