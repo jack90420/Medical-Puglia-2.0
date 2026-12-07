@@ -29,42 +29,65 @@ export async function POST(request: Request) {
       .from('api_keys')
       .select('chiave_cifrata, modello_preferito')
       .eq('profilo_id', profilo.id)
-      .eq('provider', 'openrouter')
       .single()
 
     if (!apiData || !apiData.chiave_cifrata) {
       return NextResponse.json({
         success: false,
-        error: 'Chiave API OpenRouter non configurata.'
+        error: 'Chiave API non configurata. Vai nelle Impostazioni per inserire la tua chiave.'
       }, { status: 400 })
     }
 
-    const openRouterKey = decryptApiKey(apiData.chiave_cifrata)
+    const apiKey = decryptApiKey(apiData.chiave_cifrata)
     const modelloUsato = apiData.modello_preferito || 'anthropic/claude-3.5-sonnet'
 
-    const openRouterRes = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+    // Se il modello o la chiave fanno riferimento ad Antygravity / OpenRouter
+    const apiEndpoint = 'https://openrouter.ai/api/v1/chat/completions'
+
+    const aiRes = await fetch(apiEndpoint, {
       method: 'POST',
       headers: {
-        'Authorization': 'Bearer ' + openRouterKey,
+        'Authorization': 'Bearer ' + apiKey,
+        'HTTP-Referer': 'https://medical-puglia-app.vercel.app',
+        'X-Title': 'Medical Puglia Diario AI',
         'Content-Type': 'application/json'
       },
       body: JSON.stringify({
-        model: modelloUsato,
+        model: modelloUsato.replace('antygravity/', 'anthropic/'),
         messages: [
-          { role: 'system', content: 'Sei un assistente nutrizionale.' },
+          { role: 'system', content: 'Sei un assistente nutrizionale personale intelligente ed empatico. Rispondi in formato JSON valido con {"risposta_testo": "...", "azione": "NESSUNA"}.' },
           { role: 'user', content: message }
         ],
         temperature: 0.3
       })
     })
 
-    const openRouterData = await openRouterRes.json()
-    const aiContent = openRouterData.choices?.[0]?.message?.content || 'Risposta generata.'
+    const aiData = await aiRes.json()
+
+    if (!aiRes.ok) {
+      return NextResponse.json({
+        success: false,
+        error: aiData.error?.message || 'Chiave API non valida o errore del provider AI.'
+      }, { status: 500 })
+    }
+
+    const aiContent = aiData.choices?.[0]?.message?.content || '{}'
+
+    let parsedResponse: any = {}
+    try {
+      const cleanContent = aiContent.replace(/```json/g, '').replace(/```/g, '').trim()
+      parsedResponse = JSON.parse(cleanContent)
+    } catch (e) {
+      parsedResponse = {
+        risposta_testo: aiContent,
+        azione: 'NESSUNA'
+      }
+    }
 
     return NextResponse.json({
       success: true,
-      message: aiContent,
-      azione_eseguita: 'NESSUNA'
+      message: parsedResponse.risposta_testo || 'Operazione completata.',
+      azione_eseguita: parsedResponse.azione || 'NESSUNA'
     })
 
   } catch (e: any) {
