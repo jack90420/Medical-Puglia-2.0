@@ -1,8 +1,7 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { createClient } from '@/app/utils/supabase/client'
-import { useRouter } from 'next/navigation'
 import { Flame, Mail, ArrowLeft, CheckCircle2, AlertCircle } from 'lucide-react'
 import Link from 'next/link'
 
@@ -11,8 +10,13 @@ export default function PasswordDimenticataPage() {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [success, setSuccess] = useState<string | null>(null)
-  const router = useRouter()
   const supabase = createClient()
+
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).has('error')) {
+      setError('Il link di recupero non è valido o è scaduto. Richiedi un nuovo link.')
+    }
+  }, [])
 
   async function handleRequestReset(e: React.FormEvent) {
     e.preventDefault()
@@ -20,18 +24,22 @@ export default function PasswordDimenticataPage() {
     setError(null)
     setSuccess(null)
 
-    const { error: resetError } = await supabase.auth.resetPasswordForEmail(email, {
-      redirectTo: `${window.location.origin}/auth/callback?next=/reimposta-password`,
-    })
+    try {
+      const { error: resetError } = await supabase.auth.resetPasswordForEmail(email, {
+        redirectTo: `${window.location.origin}/auth/callback?next=/reimposta-password`,
+      })
 
-    if (resetError) {
-      setError(resetError.message)
+      if (resetError) {
+        setError(resetError.message)
+        return
+      }
+
+      setSuccess('Se l\'email esiste nel nostro sistema, riceverai a breve un link per reimpostare la password.')
+    } catch {
+      setError('Impossibile inviare il link. Controlla la connessione e riprova.')
+    } finally {
       setLoading(false)
-      return
     }
-
-    setSuccess('Se l\'email esiste nel nostro sistema, riceverai a breve un link per reimpostare la password.')
-    setLoading(false)
   }
 
   return (

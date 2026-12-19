@@ -4,16 +4,28 @@ import { createClient } from '@/app/utils/supabase/server'
 export async function GET(request: Request) {
   const requestUrl = new URL(request.url)
   const code = requestUrl.searchParams.get('code')
-  const next = requestUrl.searchParams.get('next') ?? '/reimposta-password'
+  const tokenHash = requestUrl.searchParams.get('token_hash')
+  const requestedNext = requestUrl.searchParams.get('next')
+  const isSafeNext = requestedNext?.startsWith('/') &&
+    !requestedNext.startsWith('//') &&
+    !requestedNext.includes('\\')
+  const next = new URL(isSafeNext ? requestedNext : '/reimposta-password', requestUrl.origin)
 
-  if (code) {
+  if (code || tokenHash) {
     const supabase = await createClient()
-    const { error } = await supabase.auth.exchangeCodeForSession(code)
-    if (!error) {
-      return NextResponse.redirect(`${requestUrl.origin}${next}`)
+    let succeeded = false
+    if (code) {
+      const { error } = await supabase.auth.exchangeCodeForSession(code)
+      succeeded = !error
+    } else if (tokenHash) {
+      const { error } = await supabase.auth.verifyOtp({ token_hash: tokenHash, type: 'recovery' })
+      succeeded = !error
+    }
+
+    if (succeeded) {
+      return NextResponse.redirect(next)
     }
   }
 
-  // Fallback in caso di errore
-  return NextResponse.redirect(`${requestUrl.origin}/login?error=Link di recupero non valido o scaduto`)
+  return NextResponse.redirect(new URL('/password-dimenticata?error=invalid_link', requestUrl.origin))
 }

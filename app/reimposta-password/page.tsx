@@ -3,7 +3,8 @@
 import { useState, useEffect } from 'react'
 import { createClient } from '@/app/utils/supabase/client'
 import { useRouter } from 'next/navigation'
-import { Flame, Lock, Eye, EyeOff, CheckCircle2, ArrowRight } from 'lucide-react'
+import { Flame, Eye, EyeOff, CheckCircle2, ArrowRight, AlertCircle } from 'lucide-react'
+import Link from 'next/link'
 
 export default function ReimpostaPasswordPage() {
   const [password, setPassword] = useState('')
@@ -14,22 +15,27 @@ export default function ReimpostaPasswordPage() {
   const [error, setError] = useState<string | null>(null)
   const [success, setSuccess] = useState<string | null>(null)
   const [ready, setReady] = useState(false)
+  const [checking, setChecking] = useState(true)
   const router = useRouter()
   const supabase = createClient()
 
   useEffect(() => {
-    // Supabase imposta un cookie temporaneo quando arrivi dal link email.
-    // Attendiamo che la sessione sia pronta (o che onAuthStateChange scatti).
     const { data: sub } = supabase.auth.onAuthStateChange((event) => {
       if (event === 'PASSWORD_RECOVERY' || event === 'SIGNED_IN') {
         setReady(true)
+        setChecking(false)
       }
     })
 
-    // Nel caso la sessione sia già presente
-    supabase.auth.getUser().then(({ data: { user } }) => {
-      if (user) setReady(true)
-    })
+    supabase.auth.getUser()
+      .then(({ data: { user }, error: userError }) => {
+        if (user) setReady(true)
+        if (userError) setError('Non è stato possibile verificare il link. Richiedi un nuovo link di recupero.')
+      })
+      .catch(() => {
+        setError('Non è stato possibile verificare il link. Richiedi un nuovo link di recupero.')
+      })
+      .finally(() => setChecking(false))
 
     return () => sub.subscription.unsubscribe()
   }, [supabase])
@@ -49,12 +55,17 @@ export default function ReimpostaPasswordPage() {
     }
 
     setLoading(true)
-    const { error: updateError } = await supabase.auth.updateUser({ password })
-    setLoading(false)
-
-    if (updateError) {
-      setError(updateError.message)
+    try {
+      const { error: updateError } = await supabase.auth.updateUser({ password })
+      if (updateError) {
+        setError(updateError.message)
+        return
+      }
+    } catch {
+      setError('Impossibile aggiornare la password. Controlla la connessione e riprova.')
       return
+    } finally {
+      setLoading(false)
     }
 
     setSuccess('Password aggiornata con successo! Verrai reindirizzato al login tra poco.')
@@ -64,10 +75,30 @@ export default function ReimpostaPasswordPage() {
     }, 1500)
   }
 
-  if (!ready) {
+  if (checking) {
     return (
       <main className="min-h-screen bg-slate-900 text-slate-100 flex flex-col justify-center items-center p-4">
         <p className="text-sm text-slate-400 animate-pulse">Verifica del link in corso...</p>
+      </main>
+    )
+  }
+
+  if (!ready) {
+    return (
+      <main className="min-h-screen bg-slate-900 text-slate-100 flex flex-col justify-center items-center p-4">
+        <div className="w-full max-w-sm bg-slate-800 p-6 rounded-2xl border border-slate-700 shadow-xl space-y-4 text-center">
+          <AlertCircle className="w-8 h-8 text-rose-400 mx-auto" />
+          <h1 className="text-xl font-black">Link non valido o scaduto</h1>
+          <p className="text-sm text-slate-400">
+            Richiedi un nuovo link per impostare la password.
+          </p>
+          <Link
+            href="/password-dimenticata"
+            className="block w-full bg-rose-600 hover:bg-rose-500 text-white font-semibold py-3 rounded-xl text-sm transition"
+          >
+            Richiedi un nuovo link
+          </Link>
+        </div>
       </main>
     )
   }
