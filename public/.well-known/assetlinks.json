@@ -1,0 +1,14 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.medicalpuglia.app",
+      "sha256_cert_fingerprints": [
+        "A9:24:C3:5C:AB:01:02:BD:FB:56:18:15:3A:28:FA:AD:D5:83:92:24:94:E8:33:A4:63:8C:D9:18:F1:A7:CE:50"
+      ]
+    }
+  }
+]

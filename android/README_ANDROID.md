@@ -1,36 +1,41 @@
-# Guida e File di Configurazione per Android (TWA / APK)
+# App Android (Trusted Web Activity)
 
-Questo progetto (`Medical Puglia 2.0` - Diario Alimentare AI) è configurato per essere trasformato in un'applicazione Android nativa tramite **Trusted Web Activity (TWA)** puntando all'istanza web live su Vercel (`https://medical-puglia-2.vercel.app`).
+L'app Android apre la PWA di produzione su `https://medical-puglia-app.vercel.app`.
+Il progetto Bubblewrap si trova in `android/twa`; il package è `com.medicalpuglia.app`.
 
-## Struttura della cartella `android/`
-All'interno di questa cartella trovi:
-1. `android-twa-config.json`: Configurazione Bubblewrap / TWA con l'ID pacchetto `com.medicalpuglia.app`, nome app e URL di Vercel.
-2. `AndroidManifest.xml`: Snippet dei permessi (`INTERNET`, `ACCESS_NETWORK_STATE`, `RECORD_AUDIO`) e configurazione attività principale.
-3. `README_ANDROID.md`: Questa guida dettagliata.
+## Build locale
 
----
+Servono Node.js 20+, JDK 17, Android SDK command-line tools, platform-tools e Android platform
+36. Accettare le licenze SDK; Gradle scarica gli strumenti di build necessari.
 
-## Come generare l'APK con Android Studio / Bubblewrap
+Da `android/twa`, impostare `JAVA_HOME` e `ANDROID_HOME` sul JDK e sull'Android SDK locali, poi:
 
-### Metodo A: Bubblewrap CLI (Consigliato per generare il progetto Android nativo)
-1. Assicurati di avere Node.js e Java JDK installati.
-2. Installa Bubblewrap globalmente:
-   ```bash
-   npm i -g @bubblewrap/cli
-   ```
-3. Inizializza il progetto TWA usando il file di configurazione:
-   ```bash
-   bubblewrap init --manifest=https://medical-puglia-2.vercel.app/manifest.json
-   ```
-4. Compila l'APK firmato:
-   ```bash
-   bubblewrap build
-   ```
-   L'APK verrà generato pronto per l'installazione o per il Google Play Store.
+```powershell
+.\gradlew.bat assembleDebug
+```
 
-### Metodo B: Importazione in Android Studio
-1. Apri **Android Studio**.
-2. Seleziona **Open an Existing Project** e punta alla cartella del progetto Android generata (o crea un nuovo progetto Basic Activity).
-3. Sostituisci il file `AndroidManifest.xml` con lo snippet presente in questa cartella.
-4. Configura il file `build.gradle` per caricare l'URL `https://medical-puglia-2.vercel.app` all'interno di un `CustomTabsIntent` o di una WebView TWA.
-5. Vai su **Build > Build Bundle(s) / APK(s) > Build APK(s)** per generare l'APK di test.
+L'APK debug viene creato in `android/twa/app/build/outputs/apk/debug/app-debug.apk`.
+
+Per creare un APK release firmato, conservare il keystore indicato in `twa-manifest.json` e
+impostare localmente `BUBBLEWRAP_KEYSTORE_PASSWORD` e `BUBBLEWRAP_KEY_PASSWORD`:
+
+```powershell
+npx --yes @bubblewrap/cli build --manifest=twa-manifest.json
+```
+
+Bubblewrap crea `app-release-signed.apk` in `android/twa`. Non committare né condividere il
+keystore o le relative password. Conservare una copia sicura: gli aggiornamenti futuri devono
+usare la stessa chiave.
+
+## Download da GitHub
+
+- Il workflow **Test and build Android APK** carica un APK debug installabile come artifact per
+  30 giorni. Aprire la relativa esecuzione in **Actions** e scaricare `medical-puglia-debug-apk`.
+- Gli APK release firmati sono allegati alle **GitHub Releases** e sono quelli consigliati per
+  l'installazione normale.
+
+## Verifica Trusted Web Activity
+
+`public/.well-known/assetlinks.json` deve contenere il fingerprint SHA-256 del certificato release.
+Il middleware lascia accessibile questo percorso senza autenticazione. Se cambia la chiave di
+firma, aggiornare il fingerprint, distribuire il sito e ricostruire l'app.

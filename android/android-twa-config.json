@@ -4,7 +4,7 @@
   "description": "Android Studio TWA Configuration wrapper files",
   "appId": "com.medicalpuglia.app",
   "appName": "Diario Alimentare AI",
-  "host": "medical-puglia-2.vercel.app",
+  "host": "medical-puglia-app.vercel.app",
   "launchUrl": "/",
   "themeColor": "#0f172a",
   "navigationColor": "#0f172a",

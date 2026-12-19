@@ -1,0 +1,37 @@
+{
+  "packageId": "com.medicalpuglia.app",
+  "host": "medical-puglia-app.vercel.app",
+  "name": "Diario Alimentare AI",
+  "launcherName": "Diario AI",
+  "display": "standalone",
+  "themeColor": "#0f172a",
+  "themeColorDark": "#0f172a",
+  "navigationColor": "#0f172a",
+  "navigationColorDark": "#0f172a",
+  "navigationDividerColor": "#0f172a",
+  "navigationDividerColorDark": "#0f172a",
+  "backgroundColor": "#0f172a",
+  "startUrl": "/",
+  "iconUrl": "https://medical-puglia-app.vercel.app/icons/medical-puglia-512.png",
+  "maskableIconUrl": "https://medical-puglia-app.vercel.app/icons/medical-puglia-512.png",
+  "appVersion": "1.0.0",
+  "appVersionCode": 1,
+  "signingKey": {
+    "path": "../release-key.jks",
+    "alias": "medical-puglia"
+  },
+  "splashScreenFadeOutDuration": 300,
+  "enableNotifications": false,
+  "enableSiteSettingsShortcut": true,
+  "shortcuts": [],
+  "fingerprints": [],
+  "webManifestUrl": "https://medical-puglia-app.vercel.app/manifest.json",
+  "minSdkVersion": 24,
+  "orientation": "portrait",
+  "fallbackType": "customtabs",
+  "features": {},
+  "alphaDependencies": {
+    "enabled": false
+  },
+  "additionalTrustedOrigins": []
+}

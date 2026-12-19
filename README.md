@@ -6,7 +6,7 @@ PWA mobile-first ispirata a Yazio potenziata da intelligenza artificiale tramite
 - Next.js (App Router) + TypeScript + Tailwind CSS
 - Supabase (`@supabase/ssr`) con RLS rigorosa su tutte le tabelle
 - Route Handlers Next.js per la logica AI e tool calling (OpenRouter / OpenAI compatible)
-- Capacitor per Android APK (WebView verso Vercel)
+- Trusted Web Activity (TWA) Android wrapper, generated with Bubblewrap
 
 ## Configurazione e Passi Manuali
 

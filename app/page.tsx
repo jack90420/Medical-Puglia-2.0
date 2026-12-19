@@ -70,7 +70,7 @@ export default function Home() {
             Il tuo <span className="text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 to-sky-400">Diario Alimentare AI</span>
           </h1>
           <p className="text-base md:text-lg text-slate-300 max-w-xl mx-auto leading-relaxed">
-            Monitora pasti, calorie e macronutrienti con l'intelligenza artificiale avanzata. Raggiungi i tuoi obiettivi di forma fisica senza stress.
+            Monitora pasti, calorie e macronutrienti con l&apos;intelligenza artificiale avanzata. Raggiungi i tuoi obiettivi di forma fisica senza stress.
           </p>
         </div>
 

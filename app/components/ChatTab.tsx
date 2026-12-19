@@ -92,7 +92,7 @@ export default function ChatTab({ profilo, selectedDate, onDataChanged }: { prof
         {chatMessages.length === 0 ? (
           <div className="text-center text-slate-500 py-10 space-y-2">
             <Flame className="w-10 h-10 mx-auto opacity-40 text-amber-400" />
-            <p className="text-sm">Scrivi o detta cosa hai mangiato.<br/>L'AI registrerà il pasto e calcolerà i macro!</p>
+            <p className="text-sm">Scrivi o detta cosa hai mangiato.<br/>L&apos;AI registrerà il pasto e calcolerà i macro!</p>
           </div>
         ) : (
           chatMessages.map((msg, idx) => (

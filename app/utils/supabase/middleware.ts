@@ -41,6 +41,7 @@ export async function updateSession(request: NextRequest) {
                         pathname.startsWith('/reimposta-password') ||
                         pathname.startsWith('/auth') ||
                         pathname.startsWith('/api') ||
+                        pathname.startsWith('/.well-known') ||
                         pathname.startsWith('/_next') ||
                         pathname.startsWith('/favicon.ico') ||
                         pathname.startsWith('/manifest.json')

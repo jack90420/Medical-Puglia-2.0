@@ -192,7 +192,7 @@ export default function OnboardingModal({ profilo, onCompleted }: { profilo: any
               className="mt-1 rounded bg-slate-900 border-slate-700 text-emerald-600 focus:ring-emerald-500"
             />
             <label htmlFor="consenso" className="text-xs text-slate-300">
-              Acconsento al trattamento dei miei dati sanitari e nutrizionali per il calcolo dei target e l'assistenza dell'AI.
+              Acconsento al trattamento dei miei dati sanitari e nutrizionali per il calcolo dei target e l&apos;assistenza dell&apos;AI.
             </label>
           </div>
 
