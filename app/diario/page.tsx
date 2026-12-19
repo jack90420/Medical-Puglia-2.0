@@ -188,7 +188,7 @@ export default function DiarioPage() {
           <div className="bg-slate-800 p-6 rounded-2xl text-center space-y-4 mt-10 border border-slate-700">
             <h2 className="text-xl font-bold text-amber-400">Nessun profilo trovato</h2>
             <p className="text-sm text-slate-300">
-              Assicurati di aver effettuato l'accesso con un account valido collegato a un profilo.
+              Assicurati di aver effettuato l&apos;accesso con un account valido collegato a un profilo.
             </p>
           </div>
         ) : (
@@ -294,7 +294,7 @@ export default function DiarioPage() {
               <div className="space-y-6">
                 <div className="bg-slate-800 p-5 rounded-2xl border border-slate-700 space-y-4">
                   <h2 className="font-bold text-lg text-slate-200">Storico Pesate</h2>
-                  <p className="text-xs text-slate-400">Registra il tuo peso scrivendo "peso 75.5" nella Chat AI.</p>
+                  <p className="text-xs text-slate-400">Registra il tuo peso scrivendo &quot;peso 75.5&quot; nella Chat AI.</p>
                   <div className="space-y-2">
                     {pesate.length === 0 ? (
                       <p className="text-xs text-slate-500 italic">Nessuna pesata registrata.</p>
@@ -318,7 +318,7 @@ export default function DiarioPage() {
               <div className="space-y-6">
                 <div className="bg-slate-800 p-5 rounded-2xl border border-slate-700 space-y-4">
                   <h2 className="font-bold text-lg text-slate-200">Statistiche Nutrizionali</h2>
-                  <p className="text-sm text-slate-400">Riepilogo avanzato dell'aderenza ai tuoi obiettivi e medie dei macronutrienti.</p>
+                  <p className="text-sm text-slate-400">Riepilogo avanzato dell&apos;aderenza ai tuoi obiettivi e medie dei macronutrienti.</p>
                   <div className="bg-slate-900 p-4 rounded-xl space-y-2 text-xs text-slate-300">
                     <p>• Obiettivo calorico giornaliero: <span className="font-semibold text-emerald-400">{obiettivoKcal} kcal</span></p>
                     <p>• Obiettivo Proteine: <span className="font-semibold text-sky-400">{obiettivoProt} g</span></p>
