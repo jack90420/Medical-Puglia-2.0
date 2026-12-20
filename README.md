@@ -33,3 +33,15 @@ PWA mobile-first ispirata a Yazio potenziata da intelligenza artificiale tramite
 
 4. **Deploy su Vercel**:
    Collega il repository a Vercel impostando le medesime Environment Variables.
+
+## App iOS
+
+Il progetto iOS usa Capacitor e carica l'app Next.js già ospitata su Vercel; le route server-side e l'autenticazione Supabase restano quindi sul backend web. I plugin Capacitor App e Browser gestiscono i link di rientro e l'apertura dei collegamenti esterni.
+
+Per aggiornare il progetto nativo dopo aver installato le dipendenze:
+
+```bash
+npx cap sync ios
+```
+
+La build iOS richiede macOS e Xcode. La workflow GitHub Actions produce un artifact per iOS Simulator senza firma; per una distribuzione su TestFlight o App Store servono un account Apple Developer, certificati e provisioning profile. Il link di recupero password continua ad aprirsi nel browser web finché non vengono configurati i Universal Links con il team Apple e il dominio.
