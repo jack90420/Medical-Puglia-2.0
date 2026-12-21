@@ -20,8 +20,12 @@ export default function ReimpostaPasswordPage() {
   const supabase = createClient()
 
   useEffect(() => {
+    const hasRecoveryContext = new URLSearchParams(window.location.search).get('recovery') === '1'
+    let recoveryDetected = false
+
     const { data: sub } = supabase.auth.onAuthStateChange((event) => {
-      if (event === 'PASSWORD_RECOVERY' || event === 'SIGNED_IN') {
+      if (event === 'PASSWORD_RECOVERY') {
+        recoveryDetected = true
         setReady(true)
         setChecking(false)
       }
@@ -29,7 +33,7 @@ export default function ReimpostaPasswordPage() {
 
     supabase.auth.getUser()
       .then(({ data: { user }, error: userError }) => {
-        if (user) setReady(true)
+        if (user && (hasRecoveryContext || recoveryDetected)) setReady(true)
         if (userError) setError('Non è stato possibile verificare il link. Richiedi un nuovo link di recupero.')
       })
       .catch(() => {
@@ -61,6 +65,7 @@ export default function ReimpostaPasswordPage() {
         setError(updateError.message)
         return
       }
+      await supabase.auth.signOut()
     } catch {
       setError('Impossibile aggiornare la password. Controlla la connessione e riprova.')
       return

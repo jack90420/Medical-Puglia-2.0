@@ -23,6 +23,9 @@ export async function GET(request: Request) {
     }
 
     if (succeeded) {
+      if (next.pathname === '/reimposta-password') {
+        next.searchParams.set('recovery', '1')
+      }
       return NextResponse.redirect(next)
     }
   }
