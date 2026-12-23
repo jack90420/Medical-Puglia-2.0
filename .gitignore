@@ -32,3 +32,8 @@
 /android-app/ios/
 
 .vercel
+.env*
+/android/twa/.gradle/
+/android/twa/**/build/
+*.jks
+*.keystore

@@ -3,12 +3,13 @@
 import { useState } from 'react'
 import { createClient } from '@/app/utils/supabase/client'
 import { useRouter } from 'next/navigation'
-import { Flame, Lock, Mail, ArrowRight } from 'lucide-react'
+import { Flame, Lock, Mail, ArrowRight, UserCheck } from 'lucide-react'
 
 export default function RegistratiPage() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [nome, setNome] = useState('')
+  const [ruolo, setRuolo] = useState<'paziente' | 'medico'>('paziente')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [success, setSuccess] = useState<string | null>(null)
@@ -27,11 +28,12 @@ export default function RegistratiPage() {
       return
     }
 
-    const { error: signUpError } = await supabase.auth.signUp({
+    // 1. Registrazione Supabase Auth con salvataggio del ruolo nei metadata
+    const { data: authData, error: signUpError } = await supabase.auth.signUp({
       email,
       password,
       options: {
-        data: { nome }
+        data: { nome, ruolo }
       }
     })
 
@@ -41,7 +43,25 @@ export default function RegistratiPage() {
       return
     }
 
-    setSuccess('Registrazione completata! Controlla la tua email per confermare l\'account o accedi.')
+    // 2. Creazione o aggiornamento del profilo associato nella tabella profili
+    if (authData?.user) {
+      const { error: profError } = await supabase.from('profili').upsert({
+        auth_user_id: authData.user.id,
+        nome: nome,
+        ruolo: ruolo,
+        onboarding_completato: ruolo === 'medico' ? true : false
+      }, { onConflict: 'auth_user_id' })
+
+      if (profError) {
+        console.error('Errore creazione profilo:', profError)
+      }
+    }
+
+    setSuccess('Registrazione completata con successo! Reindirizzamento...')
+    setTimeout(() => {
+      router.push('/diario')
+      router.refresh()
+    }, 1000)
     setLoading(false)
   }
 
@@ -53,17 +73,37 @@ export default function RegistratiPage() {
             <Flame className="w-8 h-8" />
           </div>
           <h1 className="text-2xl font-black">Crea Account</h1>
-          <p className="text-xs text-slate-400">Inizia il tuo percorso con il Diario Alimentare AI</p>
+          <p className="text-xs text-slate-400">Registrati come Paziente o Medico</p>
         </div>
 
         <form onSubmit={handleSignUp} className="space-y-4">
           <div>
-            <label className="text-xs text-slate-400">Nome</label>
+            <label className="text-xs text-slate-400">Tipo Profilo</label>
+            <div className="grid grid-cols-2 gap-2 mt-1">
+              <button
+                type="button"
+                onClick={() => setRuolo('paziente')}
+                className={`py-2.5 rounded-xl text-xs font-bold border transition ${ruolo === 'paziente' ? 'bg-emerald-600 border-emerald-500 text-white' : 'bg-slate-900 border-slate-700 text-slate-400'}`}
+              >
+                Paziente
+              </button>
+              <button
+                type="button"
+                onClick={() => setRuolo('medico')}
+                className={`py-2.5 rounded-xl text-xs font-bold border transition ${ruolo === 'medico' ? 'bg-sky-600 border-sky-500 text-white' : 'bg-slate-900 border-slate-700 text-slate-400'}`}
+              >
+                Medico (Clinico)
+              </button>
+            </div>
+          </div>
+
+          <div>
+            <label className="text-xs text-slate-400">Nome e Cognome</label>
             <input
               type="text"
               value={nome}
               onChange={e => setNome(e.target.value)}
-              placeholder="Il tuo nome"
+              placeholder="Es. Mario Rossi"
               required
               className="w-full mt-1 bg-slate-900 border border-slate-700 rounded-xl px-4 py-3 text-sm text-slate-100 focus:outline-none focus:border-emerald-500"
             />

@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { createClient } from '@/app/utils/supabase/server'
+import { cookies } from 'next/headers'
 
 export async function GET(request: Request) {
   const requestUrl = new URL(request.url)
@@ -12,6 +13,7 @@ export async function GET(request: Request) {
   const next = new URL(isSafeNext ? requestedNext : '/reimposta-password', requestUrl.origin)
 
   if (code || tokenHash) {
+    const cookieStore = await cookies()
     const supabase = await createClient()
     let succeeded = false
     if (code) {
@@ -26,7 +28,11 @@ export async function GET(request: Request) {
       if (next.pathname === '/reimposta-password') {
         next.searchParams.set('recovery', '1')
       }
-      return NextResponse.redirect(next)
+      const response = NextResponse.redirect(next)
+      cookieStore.getAll().forEach((cookie) => {
+        response.cookies.set(cookie.name, cookie.value)
+      })
+      return response
     }
   }
 

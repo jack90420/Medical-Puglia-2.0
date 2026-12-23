@@ -27,7 +27,7 @@ export default function PasswordDimenticataPage() {
     try {
       const callbackUrl = new URL(
         '/auth/callback',
-        process.env.NEXT_PUBLIC_SITE_URL || 'https://medical-puglia-app.vercel.app',
+        typeof window !== 'undefined' ? window.location.origin : (process.env.NEXT_PUBLIC_SITE_URL || 'https://medical-puglia-app.vercel.app'),
       )
       callbackUrl.searchParams.set('next', '/reimposta-password')
 
