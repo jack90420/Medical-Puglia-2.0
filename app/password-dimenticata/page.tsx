@@ -25,8 +25,14 @@ export default function PasswordDimenticataPage() {
     setSuccess(null)
 
     try {
+      const callbackUrl = new URL(
+        '/auth/callback',
+        process.env.NEXT_PUBLIC_SITE_URL || 'https://medical-puglia-app.vercel.app',
+      )
+      callbackUrl.searchParams.set('next', '/reimposta-password')
+
       const { error: resetError } = await supabase.auth.resetPasswordForEmail(email, {
-        redirectTo: `${window.location.origin}/auth/callback?next=/reimposta-password`,
+        redirectTo: callbackUrl.toString(),
       })
 
       if (resetError) {
