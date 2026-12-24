@@ -8,7 +8,9 @@ import {
   XCircle,
   ExternalLink,
   FolderOpen,
-  Info
+  Info,
+  Sparkles,
+  CheckCircle2
 } from 'lucide-react'
 
 interface Referto {
@@ -26,8 +28,12 @@ export default function RefertiTab({ profilo }: { profilo: any }) {
   const [tipo, setTipo] = useState('referto_medico')
   const [note, setNote] = useState('')
   const [link, setLink] = useState('')
+  const [driveFolderInput, setDriveFolderInput] = useState(profilo?.google_drive_folder || '')
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
+  const [savingFolder, setSavingFolder] = useState(false)
+  const [summaryLoading, setSummaryLoading] = useState(false)
+  const [aiSummary, setAiSummary] = useState<string | null>(null)
   const supabase = createClient()
 
   useEffect(() => {
@@ -70,6 +76,39 @@ export default function RefertiTab({ profilo }: { profilo: any }) {
     loadReferti()
   }
 
+  async function handleSaveDriveFolder(e: React.FormEvent) {
+    e.preventDefault()
+    if (!profilo?.id) return
+    setSavingFolder(true)
+    await supabase.from('profili').update({ google_drive_folder: driveFolderInput }).eq('id', profilo.id)
+    setSavingFolder(false)
+    alert('Link cartella Google Drive salvato con successo!')
+  }
+
+  async function handleGenerateAiSummary() {
+    setSummaryLoading(true)
+    setAiSummary(null)
+    try {
+      const refertiText = referti.map(r => `- ${r.titolo} (${r.tipo}): ${r.note || 'Nessuna nota'} [Link: ${r.url_documento || 'N/A'}]`).join('\n')
+      const prompt = `Analizza i seguenti referti medici e documenti dell'utente e genera un riepilogo clinico strutturato con le azioni consigliate al momento:\n\nCartella Google Drive: ${driveFolderInput || 'Non specificata'}\n\nElenco Referti:\n${refertiText}`
+
+      const res = await fetch('/api/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ message: prompt, data_corrente: new Date().toISOString().split('T')[0] })
+      })
+      const data = await res.json()
+      if (data.success) {
+        setAiSummary(data.message)
+      } else {
+        setAiSummary(`Errore generazione riepilogo: ${data.error}`)
+      }
+    } catch (e: any) {
+      setAiSummary(`Errore di rete: ${e.message}`)
+    }
+    setSummaryLoading(false)
+  }
+
   async function handleDeleteReferto(id: string) {
     if (!confirm('Eliminare questo referto?')) return
     await supabase.from('referti').delete().eq('id', id)
@@ -78,27 +117,63 @@ export default function RefertiTab({ profilo }: { profilo: any }) {
 
   return (
     <div className="space-y-6">
-      {/* Intestazione e link Google Drive */}
+      {/* Intestazione e link Google Drive Cartella */}
       <div className="bg-slate-800 p-5 rounded-2xl border border-slate-700 space-y-4">
         <div className="flex items-center gap-2">
           <FolderOpen className="w-5 h-5 text-emerald-400" />
-          <h2 className="font-bold text-lg text-slate-200">Referti Medici e Documenti</h2>
+          <h2 className="font-bold text-lg text-slate-200">Cartella Google Drive & Referti</h2>
         </div>
         <p className="text-xs text-slate-400">
-          Registra i tuoi referti medici (analisi, visite, ricette). Se colleghi un link Google Drive, l&apos;AI potrà leggerlo e analizzarlo nella chat.
+          Collega la tua cartella Google Drive con tutti i referti e genera un riepilogo clinico istantaneo con l&apos;AI.
         </p>
 
-        <div className="p-3 rounded-xl flex items-center gap-2 text-xs bg-sky-500/10 text-sky-300">
-          <Info className="w-4 h-4 shrink-0" />
-          <span>
-            Consigliato: crea una cartella Google Drive dedicata (es. &quot;Referti Medici&quot;) e condividi i file come link pubblici o &quot;chiunque abbia il link&quot;. L&apos;AI potrà leggerli dalla chat.
-          </span>
+        <form onSubmit={handleSaveDriveFolder} className="space-y-3 bg-slate-900 p-4 rounded-xl border border-slate-700">
+          <label className="text-xs text-slate-300 font-semibold flex items-center gap-1.5">
+            <FolderOpen className="w-4 h-4 text-emerald-400" /> Link Cartella Google Drive Personale
+          </label>
+          <div className="flex gap-2">
+            <input
+              type="url"
+              value={driveFolderInput}
+              onChange={e => setDriveFolderInput(e.target.value)}
+              placeholder="https://drive.google.com/drive/folders/..."
+              className="flex-1 bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-sm text-slate-100 focus:outline-none focus:border-emerald-500"
+            />
+            <button
+              type="submit"
+              disabled={savingFolder}
+              className="bg-emerald-600 hover:bg-emerald-500 text-white font-semibold px-4 py-2 rounded-xl text-xs transition shrink-0"
+            >
+              {savingFolder ? 'Salvataggio...' : 'Salva'}
+            </button>
+          </div>
+        </form>
+
+        {/* Pulsante Riepilogo AI Referti */}
+        <div className="pt-2">
+          <button
+            onClick={handleGenerateAiSummary}
+            disabled={summaryLoading}
+            className="w-full bg-gradient-to-r from-emerald-600 to-sky-600 hover:from-emerald-500 hover:to-sky-500 text-white font-bold py-3 px-4 rounded-xl text-sm transition shadow-lg flex items-center justify-center gap-2"
+          >
+            <Sparkles className="w-4 h-4 text-amber-300 animate-spin-slow" />
+            {summaryLoading ? 'Analisi referti in corso...' : 'Genera Riepilogo AI & Azioni Consigliate'}
+          </button>
         </div>
+
+        {aiSummary && (
+          <div className="bg-slate-900 border border-emerald-500/40 p-4 rounded-xl space-y-2 animate-fadeIn">
+            <div className="flex items-center gap-2 text-emerald-400 font-bold text-sm">
+              <CheckCircle2 className="w-4 h-4" /> Riepilogo Clinico & Azioni Consigliate dall&apos;AI
+            </div>
+            <p className="text-xs text-slate-200 whitespace-pre-wrap leading-relaxed">{aiSummary}</p>
+          </div>
+        )}
       </div>
 
-      {/* Form inserimento referto */}
+      {/* Form inserimento singolo referto */}
       <div className="bg-slate-800 p-5 rounded-2xl border border-slate-700 space-y-4">
-        <h3 className="font-bold text-sm text-slate-200">Aggiungi Referto</h3>
+        <h3 className="font-bold text-sm text-slate-200">Aggiungi Singolo Referto</h3>
         <form onSubmit={handleSaveReferto} className="space-y-3">
           <div>
             <label className="text-xs text-slate-400">Titolo</label>
@@ -127,12 +202,12 @@ export default function RefertiTab({ profilo }: { profilo: any }) {
             </select>
           </div>
           <div>
-            <label className="text-xs text-slate-400">Link Google Drive (opzionale)</label>
+            <label className="text-xs text-slate-400">Link File Google Drive (opzionale)</label>
             <input
               type="url"
               value={link}
               onChange={e => setLink(e.target.value)}
-              placeholder="https://drive.google.com/..."
+              placeholder="https://drive.google.com/file/d/..."
               className="w-full mt-1 bg-slate-900 border border-slate-700 rounded-xl px-4 py-3 text-sm text-slate-100 focus:outline-none focus:border-emerald-500"
             />
           </div>
@@ -145,10 +220,6 @@ export default function RefertiTab({ profilo }: { profilo: any }) {
               rows={3}
               className="w-full mt-1 bg-slate-900 border border-slate-700 rounded-xl px-4 py-3 text-sm text-slate-100 focus:outline-none focus:border-emerald-500"
             />
-          </div>
-          <div className="text-xs text-slate-400 flex items-center gap-1">
-            <Upload className="w-3.5 h-3.5" />
-            <span>Per ora i file sono linkati via Google Drive; presto sarà possibile caricarli direttamente nell&apos;app.</span>
           </div>
           <button
             type="submit"
