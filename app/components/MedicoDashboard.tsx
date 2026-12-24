@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react'
 import { createClient } from '@/app/utils/supabase/client'
-import { Users, UserCheck, Shield, Activity, Calendar, CheckCircle, XCircle, LogOut, Search } from 'lucide-react'
+import { Users, UserCheck, Shield, Activity, Calendar, CheckCircle, XCircle, LogOut, Search, FolderOpen } from 'lucide-react'
 
 export default function MedicoDashboard({ profilo, onLogout }: { profilo: any, onLogout: () => void }) {
   const [assistiti, setAssistiti] = useState<any[]>([])
@@ -10,6 +10,7 @@ export default function MedicoDashboard({ profilo, onLogout }: { profilo: any, o
   const [pazienteSelezionato, setPazienteSelezionato] = useState<any>(null)
   const [pastiPaziente, setPastiPaziente] = useState<any[]>([])
   const [pesatePaziente, setPesatePaziente] = useState<any[]>([])
+  const [refertiPaziente, setRefertiPaziente] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
   const [codiceMedicoInput, setCodiceMedicoInput] = useState('')
   const [messaggioRichiesta, setMessaggioRichiesta] = useState<string | null>(null)
@@ -89,6 +90,14 @@ export default function MedicoDashboard({ profilo, onLogout }: { profilo: any, o
       .eq('profilo_id', paz.id)
       .order('data', { ascending: false })
     setPesatePaziente(pesate || [])
+
+    // Carica referti medici del paziente
+    const { data: referti } = await supabase
+      .from('referti')
+      .select('*')
+      .eq('profilo_id', paz.id)
+      .order('created_at', { ascending: false })
+    setRefertiPaziente(referti || [])
   }
 
   return (

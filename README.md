@@ -1,21 +1,22 @@
-# Medical Puglia — Diario Alimentare AI
+# Medical Puglia — Diario Alimentare AI & Area Clinica Medico 2000
+
+🔥 **DOWNLOAD RAPIDO APK ANDROID:**
+👉 [Scarica APK Firmato (`app-release-signed.apk`)](https://github.com/jack90420/Medical-Puglia-2.0/releases/download/v1.0.0/app-release-signed.apk)
+
+---
 
 ## Accesso rapido
 
-- **Apri l'app:** [medical-puglia-app.vercel.app](https://medical-puglia-app.vercel.app)
-- **Scarica l'APK Android firmato:** [app-release-signed.apk](https://github.com/jack90420/Medical-Puglia-2.0/releases/download/v1.0.0/app-release-signed.apk)
-- **Altre release e note:** [GitHub Releases](https://github.com/jack90420/Medical-Puglia-2.0/releases)
-- **Build iOS Simulator:** [artifact GitHub Actions](https://github.com/jack90420/Medical-Puglia-2.0/actions/workflows/ios-build.yml)
+- **Apri l'app Web:** [medical-puglia-app.vercel.app](https://medical-puglia-app.vercel.app)
+- **GitHub Releases & APK:** [GitHub Releases](https://github.com/jack90420/Medical-Puglia-2.0/releases)
+- **Build iOS Simulator:** [GitHub Actions Artifacts](https://github.com/jack90420/Medical-Puglia-2.0/actions/workflows/ios-build.yml)
 
-Per installare l'APK su Android, scaricalo sul dispositivo e aprilo. Se Android lo richiede,
-autorizza l'installazione da questa fonte. Per assistenza con l'account usa
-[Password dimenticata](https://medical-puglia-app.vercel.app/password-dimenticata).
-
-## Funzionalità
-
-App nutrizionale mobile-first con diario, statistiche e chat AI. L'app web usa Next.js App Router,
-TypeScript e Tailwind CSS; Supabase gestisce autenticazione e dati. Android usa una Trusted Web
-Activity (Bubblewrap); iOS usa un wrapper Capacitor collegato al sito di produzione.
+## Nuove Funzionalità Integrate
+1. **Avatar Interattivo NutriBot:** Assistente virtuale animato nella schermata principale con consigli al volo.
+2. **Area Clinica Medico 2000:** Gestione pazienti assistiti, approvazione richieste, monitoraggio pasti e storico pesate.
+3. **Gestione Referti & Google Drive:** Sezione dedicata per collegare cartelle e referti Google Drive leggibili dall'AI.
+4. **Configurazione Token & API Keys AI:** Pannello impostazioni protetto con cifratura AES-256-GCM per chiavi OpenRouter/Antigravity.
+5. **Storico Giornate:** Riepilogo completo delle giornate passate nel diario alimentare e clinico.
 
 ## Sviluppo locale
 

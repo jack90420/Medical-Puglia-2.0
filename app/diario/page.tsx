@@ -1,16 +1,17 @@
 'use client'
 
 import { useState, useEffect } from 'react'
-import { Calendar, MessageSquare, Activity, BarChart2, Settings, Plus, Flame, ArrowLeft, ArrowRight, LogOut, CheckCircle2, UserCheck, Shield } from 'lucide-react'
+import { Calendar, MessageSquare, Activity, BarChart2, Settings, Plus, Flame, ArrowLeft, ArrowRight, LogOut, CheckCircle2, UserCheck, Shield, FileText } from 'lucide-react'
 import { createClient } from '@/app/utils/supabase/client'
 import { useRouter } from 'next/navigation'
 import ChatTab from '@/app/components/ChatTab'
 import ImpostazioniTab from '@/app/components/ImpostazioniTab'
 import OnboardingModal from '@/app/components/OnboardingModal'
 import MedicoDashboard from '@/app/components/MedicoDashboard'
+import RefertiTab from '@/app/components/RefertiTab'
 
 export default function DiarioPage() {
-  const [activeTab, setActiveTab] = useState<'diario' | 'chat' | 'peso' | 'statistiche' | 'impostazioni' | 'medico'>('diario')
+  const [activeTab, setActiveTab] = useState<'diario' | 'chat' | 'peso' | 'statistiche' | 'impostazioni' | 'medico' | 'referti'>('diario')
   const [selectedDate, setSelectedDate] = useState<string>(new Date().toISOString().split('T')[0])
   const [profilo, setProfilo] = useState<any>(null)
   const [pasti, setPasti] = useState<any[]>([])
@@ -429,6 +430,10 @@ export default function DiarioPage() {
                 </div>
               </div>
             )}
+
+            {activeTab === 'referti' && (
+              <RefertiTab profilo={profilo} />
+            )}
           </>
         )}
       </div>
@@ -514,18 +519,21 @@ export default function DiarioPage() {
         </div>
       )}
 
-      <nav className="w-full max-w-md bg-slate-800 border-t border-slate-700 fixed bottom-0 grid grid-cols-5 py-2 px-1 z-40 shadow-lg">
+      <nav className="w-full max-w-md bg-slate-800 border-t border-slate-700 fixed bottom-0 grid grid-cols-6 py-2 px-1 z-40 shadow-lg">
         <button onClick={() => setActiveTab('diario')} className={`flex flex-col items-center py-1 transition ${activeTab === 'diario' ? 'text-emerald-400 font-bold' : 'text-slate-400 hover:text-slate-200'}`}>
           <Calendar className="w-5 h-5" /><span className="text-[10px] mt-1">Diario</span>
         </button>
         <button onClick={() => setActiveTab('chat')} className={`flex flex-col items-center py-1 transition ${activeTab === 'chat' ? 'text-emerald-400 font-bold' : 'text-slate-400 hover:text-slate-200'}`}>
           <MessageSquare className="w-5 h-5" /><span className="text-[10px] mt-1">Chat AI</span>
         </button>
+        <button onClick={() => setActiveTab('referti')} className={`flex flex-col items-center py-1 transition ${activeTab === 'referti' ? 'text-emerald-400 font-bold' : 'text-slate-400 hover:text-slate-200'}`}>
+          <FileText className="w-5 h-5" /><span className="text-[10px] mt-1">Referti</span>
+        </button>
         <button onClick={() => setActiveTab('peso')} className={`flex flex-col items-center py-1 transition ${activeTab === 'peso' ? 'text-emerald-400 font-bold' : 'text-slate-400 hover:text-slate-200'}`}>
           <Activity className="w-5 h-5" /><span className="text-[10px] mt-1">Peso</span>
         </button>
         <button onClick={() => setActiveTab('statistiche')} className={`flex flex-col items-center py-1 transition ${activeTab === 'statistiche' ? 'text-emerald-400 font-bold' : 'text-slate-400 hover:text-slate-200'}`}>
-          <BarChart2 className="w-5 h-5" /><span className="text-[10px] mt-1        ">Statistiche</span>
+          <BarChart2 className="w-5 h-5" /><span className="text-[10px] mt-1">Statistiche</span>
         </button>
         <button onClick={() => setActiveTab('impostazioni')} className={`flex flex-col items-center py-1 transition ${activeTab === 'impostazioni' ? 'text-emerald-400 font-bold' : 'text-slate-400 hover:text-slate-200'}`}>
           <Settings className="w-5 h-5" /><span className="text-[10px] mt-1">Impostazioni</span>
