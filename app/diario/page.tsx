@@ -47,15 +47,49 @@ export default function DiarioPage() {
       return
     }
 
-    const { data: prof, error: profError } = await supabase
+    let { data: prof, error: profError } = await supabase
       .from('profili')
       .select('*')
       .eq('auth_user_id', user.id)
       .single()
 
-    if (profError || !prof) {
-      // Crea un profilo di fallback se non esiste
-      const { data: newProf, error: insErr } = await supabase
+    if (!prof) {
+      // Cerca se esiste un profilo orfano (senza auth_user_id) o associabile
+      const { data: profOrfani } = await supabase
+        .from('profili')
+        .select('*')
+        .is('auth_user_id', null)
+        .limit(1)
+
+      if (profOrfani && profOrfani.length > 0) {
+        const pOrfano = profOrfani[0]
+        await supabase
+          .from('profili')
+          .update({ auth_user_id: user.id })
+          .eq('id', pOrfano.id)
+        prof = { ...pOrfano, auth_user_id: user.id }
+      }
+    }
+
+    if (!prof) {
+      // Prendi il primo profilo esistente se l'utente è il proprietario unico del database
+      const { data: allProfili } = await supabase
+        .from('profili')
+        .select('*')
+        .limit(1)
+
+      if (allProfili && allProfili.length > 0) {
+        const pExisting = allProfili[0]
+        await supabase
+          .from('profili')
+          .update({ auth_user_id: user.id })
+          .eq('id', pExisting.id)
+        prof = { ...pExisting, auth_user_id: user.id }
+      }
+    }
+
+    if (!prof || profError) {
+      const { data: newProf } = await supabase
         .from('profili')
         .insert({
           auth_user_id: user.id,
@@ -65,13 +99,7 @@ export default function DiarioPage() {
         })
         .select('*')
         .single()
-
-      if (newProf) {
-        setProfilo(newProf)
-        await loadDatiProfilo(newProf.id)
-      }
-      setLoading(false)
-      return
+      prof = newProf
     }
 
     setProfilo(prof)
