@@ -9,6 +9,7 @@ import ImpostazioniTab from '@/app/components/ImpostazioniTab'
 import OnboardingModal from '@/app/components/OnboardingModal'
 import MedicoDashboard from '@/app/components/MedicoDashboard'
 import RefertiTab from '@/app/components/RefertiTab'
+import FoodSearchModal from '@/app/components/FoodSearchModal'
 
 export default function DiarioPage() {
   const [activeTab, setActiveTab] = useState<'diario' | 'chat' | 'peso' | 'statistiche' | 'impostazioni' | 'medico' | 'referti'>('diario')
@@ -24,6 +25,7 @@ export default function DiarioPage() {
   const [medicoCorrente, setMedicoCorrente] = useState<any>(null)
 
   const [showAddPasto, setShowAddPasto] = useState(false)
+  const [showFoodSearchModal, setShowFoodSearchModal] = useState(false)
   const [tipoPastoInput, setTipoPastoInput] = useState('pranzo')
   const [descPastoInput, setDescPastoInput] = useState('')
   const [kcalPastoInput, setKcalPastoInput] = useState('')
@@ -160,6 +162,23 @@ export default function DiarioPage() {
   async function handleLogout() {
     await supabase.auth.signOut()
     router.push('/login')
+  }
+
+  async function handleSelectFoodFromSearch(food: any) {
+    if (!profilo) return
+    await supabase.from('pasti').insert({
+      profilo_id: profilo.id,
+      data: selectedDate,
+      tipo_pasto: tipoPastoInput,
+      descrizione: `${food.name} (${food.brand})`,
+      kcal: food.kcal || 0,
+      proteine_g: food.proteine_g || 0,
+      carboidrati_g: food.carboidrati_g || 0,
+      grassi_g: food.grassi_g || 0,
+      stimato: false
+    })
+    setShowFoodSearchModal(false)
+    loadUserData()
   }
 
   const totalKcal = pasti.reduce((acc, p) => acc + (Number(p.kcal) || 0), 0)
@@ -363,12 +382,20 @@ export default function DiarioPage() {
                         )}
                       </div>
 
-                      <button
-                        onClick={() => { setTipoPastoInput(tipo); setShowAddPasto(true); }}
-                        className="text-xs text-sky-400 hover:text-sky-300 font-medium flex items-center gap-1 pt-1"
-                      >
-                        <Plus className="w-3.5 h-3.5" /> Aggiungi voce
-                      </button>
+                      <div className="flex gap-3 pt-1">
+                        <button
+                          onClick={() => { setTipoPastoInput(tipo); setShowAddPasto(true); }}
+                          className="text-xs text-sky-400 hover:text-sky-300 font-medium flex items-center gap-1"
+                        >
+                          <Plus className="w-3.5 h-3.5" /> Aggiungi manuale
+                        </button>
+                        <button
+                          onClick={() => { setTipoPastoInput(tipo); setShowFoodSearchModal(true); }}
+                          className="text-xs text-emerald-400 hover:text-emerald-300 font-medium flex items-center gap-1"
+                        >
+                          🔍 Cerca nel database mondiale
+                        </button>
+                      </div>
                     </div>
                   )
                 })}
@@ -465,6 +492,13 @@ export default function DiarioPage() {
           </>
         )}
       </div>
+
+      {showFoodSearchModal && (
+        <FoodSearchModal
+          onClose={() => setShowFoodSearchModal(false)}
+          onSelectFood={handleSelectFoodFromSearch}
+        />
+      )}
 
       {showAddPasto && (
         <div className="fixed inset-0 bg-black/70 flex justify-center items-center p-4 z-50">
