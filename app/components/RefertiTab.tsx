@@ -10,7 +10,14 @@ import {
   FolderOpen,
   Info,
   Sparkles,
-  CheckCircle2
+  CheckCircle2,
+  ArrowRight,
+  Lock,
+  LogIn,
+  ShieldCheck,
+  AlertCircle,
+  Eye,
+  EyeOff
 } from 'lucide-react'
 
 interface Referto {
@@ -34,6 +41,9 @@ export default function RefertiTab({ profilo }: { profilo: any }) {
   const [savingFolder, setSavingFolder] = useState(false)
   const [summaryLoading, setSummaryLoading] = useState(false)
   const [aiSummary, setAiSummary] = useState<string | null>(null)
+  const [antigravityConnected, setAntigravityConnected] = useState<boolean>(!!profilo?.openrouter_api_key)
+  const [antigravityKey, setAntigravityKey] = useState('')
+  const [driveConnected, setDriveConnected] = useState<boolean>(!!profilo?.google_drive_folder)
   const supabase = createClient()
 
   useEffect(() => {
@@ -56,7 +66,6 @@ export default function RefertiTab({ profilo }: { profilo: any }) {
     e.preventDefault()
     if (!profilo?.id) return
     setSaving(true)
-
     const { error } = await supabase.from('referti').insert({
       profilo_id: profilo.id,
       titolo,
@@ -64,7 +73,6 @@ export default function RefertiTab({ profilo }: { profilo: any }) {
       note: note || null,
       url_documento: link || null
     })
-
     setSaving(false)
     if (error) {
       alert(`Errore salvataggio referto: ${error.message}`)
@@ -81,6 +89,7 @@ export default function RefertiTab({ profilo }: { profilo: any }) {
     if (!profilo?.id) return
     setSavingFolder(true)
     await supabase.from('profili').update({ google_drive_folder: driveFolderInput }).eq('id', profilo.id)
+    setDriveConnected(true)
     setSavingFolder(false)
     alert('Link cartella Google Drive salvato con successo!')
   }
@@ -91,7 +100,6 @@ export default function RefertiTab({ profilo }: { profilo: any }) {
     try {
       const refertiText = referti.map(r => `- ${r.titolo} (${r.tipo}): ${r.note || 'Nessuna nota'} [Link: ${r.url_documento || 'N/A'}]`).join('\n')
       const prompt = `Analizza i seguenti referti medici e documenti dell'utente e genera un riepilogo clinico strutturato con le azioni consigliate al momento:\n\nCartella Google Drive: ${driveFolderInput || 'Non specificata'}\n\nElenco Referti:\n${refertiText}`
-
       const res = await fetch('/api/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -109,6 +117,23 @@ export default function RefertiTab({ profilo }: { profilo: any }) {
     setSummaryLoading(false)
   }
 
+  async function handleSaveAntigravityKey(e: React.FormEvent) {
+    e.preventDefault()
+    if (!profilo?.id || !antigravityKey) return
+    const res = await fetch('/api/keys', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ profilo_id: profilo.id, provider: 'antigravity', api_key: antigravityKey, modello_preferito: 'antygravity/claude-5' })
+    })
+    if (res.ok) {
+      setAntigravityConnected(true)
+      setAntigravityKey('')
+      alert('Chiave Antigravity salvata e cifrata!')
+    } else {
+      alert('Errore salvataggio chiave Antigravity')
+    }
+  }
+
   async function handleDeleteReferto(id: string) {
     if (!confirm('Eliminare questo referto?')) return
     await supabase.from('referti').delete().eq('id', id)
@@ -117,17 +142,30 @@ export default function RefertiTab({ profilo }: { profilo: any }) {
 
   return (
     <div className="space-y-6">
-      {/* Intestazione e link Google Drive Cartella */}
-      <div className="bg-slate-800 p-5 rounded-2xl border border-slate-700 space-y-4">
+      {/* Header con stato connessioni */}
+      <div className="bg-slate-900 p-5 rounded-2xl border border-slate-700 shadow-xl space-y-4">
         <div className="flex items-center gap-2">
           <FolderOpen className="w-5 h-5 text-emerald-400" />
-          <h2 className="font-bold text-lg text-slate-200">Cartella Google Drive & Referti</h2>
+          <h2 className="font-bold text-lg text-slate-200">Cartella Google Drive &amp; Referti</h2>
         </div>
         <p className="text-xs text-slate-400">
           Collega la tua cartella Google Drive con tutti i referti e genera un riepilogo clinico istantaneo con l&apos;AI.
         </p>
 
-        <form onSubmit={handleSaveDriveFolder} className="space-y-3 bg-slate-900 p-4 rounded-xl border border-slate-700">
+        {/* Stato connessioni */}
+        <div className="flex items-center justify-between gap-3 pt-2">
+          <div className={`flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-medium border ${driveConnected ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400' : 'bg-rose-500/10 border-rose-500/30 text-rose-400'}`}>
+            <FolderOpen className="w-3 h-3" />
+            <span>{driveConnected ? 'Google Drive Collegato' : 'Google Drive Non Collegato'}</span>
+          </div>
+          <div className={`flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-medium border ${antigravityConnected ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400' : 'bg-rose-500/10 border-rose-500/30 text-rose-400'}`}>
+            <Lock className="w-3 h-3" />
+            <span>{antigravityConnected ? 'Antigravity Configurato' : 'Antigravity Non Configurato'}</span>
+          </div>
+        </div>
+
+        {/* Form cartella Google Drive */}
+        <form onSubmit={handleSaveDriveFolder} className="space-y-3 bg-slate-800 p-4 rounded-xl border border-slate-700">
           <label className="text-xs text-slate-300 font-semibold flex items-center gap-1.5">
             <FolderOpen className="w-4 h-4 text-emerald-400" /> Link Cartella Google Drive Personale
           </label>
@@ -137,7 +175,7 @@ export default function RefertiTab({ profilo }: { profilo: any }) {
               value={driveFolderInput}
               onChange={e => setDriveFolderInput(e.target.value)}
               placeholder="https://drive.google.com/drive/folders/..."
-              className="flex-1 bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-sm text-slate-100 focus:outline-none focus:border-emerald-500"
+              className="flex-1 bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-slate-100 focus:outline-none focus:border-emerald-500"
             />
             <button
               type="submit"
@@ -147,24 +185,49 @@ export default function RefertiTab({ profilo }: { profilo: any }) {
               {savingFolder ? 'Salvataggio...' : 'Salva'}
             </button>
           </div>
+          <p className="text-[10px] text-slate-500 italic">Questo link permetterà all&apos;AI di leggere i tuoi referti.</p>
         </form>
 
-        {/* Pulsante Riepilogo AI Referti */}
+        {/* Form chiave Antigravity */}
+        <form onSubmit={handleSaveAntigravityKey} className="space-y-3 bg-slate-800 p-4 rounded-xl border border-slate-700 mt-3">
+          <label className="text-xs text-slate-300 font-semibold flex items-center gap-1.5">
+            <Lock className="w-4 h-4 text-amber-400" /> Chiave API Antigravity
+          </label>
+          <div className="flex gap-2">
+            <input
+              type="password"
+              value={antigravityKey}
+              onChange={e => setAntigravityKey(e.target.value)}
+              placeholder="sk-ant-..."
+              required
+              className="flex-1 bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm font-mono text-slate-100 focus:outline-none focus:border-emerald-500"
+            />
+            <button
+              type="submit"
+              className="bg-amber-600 hover:bg-amber-500 text-white font-semibold px-4 py-2 rounded-xl text-xs transition shrink-0"
+            >
+              Salva
+            </button>
+          </div>
+          <p className="text-[10px] text-slate-500 italic">Ottieni la tua chiave su antigravity.ai e incollala qui.</p>
+        </form>
+
+        {/* Pulsante Riepilogo AI */}
         <div className="pt-2">
           <button
             onClick={handleGenerateAiSummary}
             disabled={summaryLoading}
             className="w-full bg-gradient-to-r from-emerald-600 to-sky-600 hover:from-emerald-500 hover:to-sky-500 text-white font-bold py-3 px-4 rounded-xl text-sm transition shadow-lg flex items-center justify-center gap-2"
           >
-            <Sparkles className="w-4 h-4 text-amber-300 animate-spin-slow" />
-            {summaryLoading ? 'Analisi referti in corso...' : 'Genera Riepilogo AI & Azioni Consigliate'}
+            <Sparkles className="w-4 h-4 text-amber-300 animate-spin" />
+            {summaryLoading ? 'Analisi referti in corso...' : 'Genera Riepilogo AI &amp; Azioni Consigliate'}
           </button>
         </div>
 
         {aiSummary && (
           <div className="bg-slate-900 border border-emerald-500/40 p-4 rounded-xl space-y-2 animate-fadeIn">
             <div className="flex items-center gap-2 text-emerald-400 font-bold text-sm">
-              <CheckCircle2 className="w-4 h-4" /> Riepilogo Clinico & Azioni Consigliate dall&apos;AI
+              <CheckCircle2 className="w-4 h-4" /> Riepilogo Clinico &amp; Azioni Consigliate dall&apos;AI
             </div>
             <p className="text-xs text-slate-200 whitespace-pre-wrap leading-relaxed">{aiSummary}</p>
           </div>
