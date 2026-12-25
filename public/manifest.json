@@ -1,6 +1,6 @@
 {
-  "name": "Diario Alimentare AI",
-  "short_name": "Diario AI",
+  "name": "NutriMed AI - Diario e Clinica",
+  "short_name": "NutriMed AI",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

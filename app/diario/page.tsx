@@ -10,6 +10,7 @@ import OnboardingModal from '@/app/components/OnboardingModal'
 import MedicoDashboard from '@/app/components/MedicoDashboard'
 import RefertiTab from '@/app/components/RefertiTab'
 import FoodSearchModal from '@/app/components/FoodSearchModal'
+import NutriBotMascot from '@/app/components/NutriBotMascot'
 
 export default function DiarioPage() {
   const [activeTab, setActiveTab] = useState<'diario' | 'chat' | 'peso' | 'statistiche' | 'impostazioni' | 'medico' | 'referti'>('diario')
@@ -303,6 +304,7 @@ export default function DiarioPage() {
           <>
             {activeTab === 'diario' && (
               <div className="space-y-6">
+                <NutriBotMascot />
                 <div className="bg-slate-800 p-5 rounded-2xl shadow-lg border border-slate-700 space-y-4">
                   <div className="flex justify-between items-center">
                     <div>
