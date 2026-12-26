@@ -290,6 +290,18 @@ export default function DiarioPage() {
             <LogOut className="w-3.5 h-3.5" /> Esci
           </button>
         </div>
+        <div className="flex items-center gap-1">
+          <button onClick={() => setShowFoodSearchModal(true)} className="p-2 hover:bg-slate-700 rounded-full transition">
+            <Search className="w-5 h-5 text-emerald-400" />
+          </button>
+          <button
+            onClick={handleConnectGoogleDrive}
+            className={`p-2 hover:bg-slate-700 rounded-full transition ${connectingDrive ? 'bg-rose-600 text-white border-rose-500 animate-pulse' : 'bg-slate-800 text-slate-300 border-slate-700 hover:bg-slate-700'}`}
+            title="Connetti Google Drive"
+          >
+            {connectingDrive ? <div className="spinner border-2 border-rose-500 rounded-full w-5 h-5 animate-spin"></div> : <FolderOpen className="w-5 h-5 text-emerald-400" />}
+          </button>
+        </div>
       </header>
 
       <div className="w-full max-w-md p-4 flex-1">
