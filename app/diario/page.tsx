@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useEffect } from 'react'
-import { Calendar, MessageSquare, Activity, BarChart2, Settings, Plus, Flame, ArrowLeft, ArrowRight, LogOut, CheckCircle2, UserCheck, Shield, FileText, Search, FolderOpen } from 'lucide-react'
+import { Calendar, MessageSquare, Activity, BarChart2, Settings, Plus, Flame, ArrowLeft, ArrowRight, LogOut, CheckCircle2, UserCheck, Shield, FileText, Search, FolderOpen, Barcode } from 'lucide-react'
 import { createClient } from '@/app/utils/supabase/client'
 import { useRouter } from 'next/navigation'
 import ChatTab from '@/app/components/ChatTab'
@@ -10,6 +10,7 @@ import OnboardingModal from '@/app/components/OnboardingModal'
 import MedicoDashboard from '@/app/components/MedicoDashboard'
 import RefertiTab from '@/app/components/RefertiTab'
 import FoodSearchModal from '@/app/components/FoodSearchModal'
+import BarcodeScannerModal from '@/app/components/BarcodeScannerModal'
 import NutriBotMascot from '@/app/components/NutriBotMascot'
 import ExportReportTab from '@/app/components/ExportReportTab'
 
@@ -28,6 +29,7 @@ export default function DiarioPage() {
 
   const [showAddPasto, setShowAddPasto] = useState(false)
   const [showFoodSearchModal, setShowFoodSearchModal] = useState(false)
+  const [showBarcodeModal, setShowBarcodeModal] = useState(false)
   const [tipoPastoInput, setTipoPastoInput] = useState('pranzo')
   const [descPastoInput, setDescPastoInput] = useState('')
   const [kcalPastoInput, setKcalPastoInput] = useState('')
@@ -270,6 +272,9 @@ export default function DiarioPage() {
           <button onClick={() => setShowFoodSearchModal(true)} className="p-2 hover:bg-slate-700 rounded-full transition" title="Cerca alimento">
             <Search className="w-5 h-5 text-emerald-400" />
           </button>
+          <button onClick={() => setShowBarcodeModal(true)} className="p-2 hover:bg-slate-700 rounded-full transition" title="Scanner Barcode">
+            <Barcode className="w-5 h-5 text-sky-400" />
+          </button>
           <button
             onClick={() => setActiveTab('referti')}
             className="p-2 bg-slate-800 text-emerald-400 border border-slate-700 rounded-full hover:bg-slate-700 transition"
@@ -497,6 +502,13 @@ export default function DiarioPage() {
         <FoodSearchModal
           onClose={() => setShowFoodSearchModal(false)}
           onSelectFood={handleSelectFoodFromSearch}
+        />
+      )}
+
+      {showBarcodeModal && (
+        <BarcodeScannerModal
+          onClose={() => setShowBarcodeModal(false)}
+          onFoodFound={handleSelectFoodFromSearch}
         />
       )}
 
