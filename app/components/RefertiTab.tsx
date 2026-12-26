@@ -4,12 +4,13 @@ import { useState, useEffect } from 'react'
 import { createClient } from '@/app/utils/supabase/client'
 import {
   FileText,
+  Upload,
   ExternalLink,
-  FolderOpen,
-  Info,
+  Trash2,
   Sparkles,
   CheckCircle2,
-  Trash2
+  FileUp,
+  ShieldCheck
 } from 'lucide-react'
 
 interface Referto {
@@ -19,6 +20,7 @@ interface Referto {
   tipo: string
   note: string | null
   url_documento: string | null
+  file_path: string | null
 }
 
 export default function RefertiTab({ profilo, onProfileUpdated }: { profilo: any, onProfileUpdated?: () => void }) {
@@ -26,11 +28,9 @@ export default function RefertiTab({ profilo, onProfileUpdated }: { profilo: any
   const [titolo, setTitolo] = useState('')
   const [tipo, setTipo] = useState('referto_medico')
   const [note, setNote] = useState('')
-  const [link, setLink] = useState('')
-  const [driveFolderInput, setDriveFolderInput] = useState(profilo?.google_drive_folder || '')
+  const [selectedFile, setSelectedFile] = useState<File | null>(null)
   const [loading, setLoading] = useState(true)
-  const [saving, setSaving] = useState(false)
-  const [savingFolder, setSavingFolder] = useState(false)
+  const [uploading, setUploading] = useState(false)
   const [summaryLoading, setSummaryLoading] = useState(false)
   const [aiSummary, setAiSummary] = useState<string | null>(null)
   const supabase = createClient()
@@ -51,53 +51,64 @@ export default function RefertiTab({ profilo, onProfileUpdated }: { profilo: any
     setLoading(false)
   }
 
-  async function handleSaveDriveFolder(e: React.FormEvent) {
+  async function handleUploadAndSave(e: React.FormEvent) {
     e.preventDefault()
-    if (!profilo?.id) return
-    setSavingFolder(true)
-    const { error } = await supabase
-      .from('profili')
-      .update({ google_drive_folder: driveFolderInput })
-      .eq('id', profilo.id)
-    setSavingFolder(false)
-    if (error) {
-      alert(`Errore salvataggio cartella: ${error.message}`)
-      return
+    if (!profilo?.id || !titolo) return
+    setUploading(true)
+
+    let publicUrl: string | null = null
+    let filePath: string | null = null
+
+    if (selectedFile) {
+      const fileExt = selectedFile.name.split('.').pop()
+      const fileName = `${profilo.id}_${Date.now()}.${fileExt}`
+      filePath = fileName
+
+      const { error: uploadError } = await supabase.storage
+        .from('referti-medici')
+        .upload(fileName, selectedFile)
+
+      if (uploadError) {
+        alert(`Errore caricamento file: ${uploadError.message}`)
+        setUploading(false)
+        return
+      }
+
+      const { data: publicData } = supabase.storage
+        .from('referti-medici')
+        .getPublicUrl(fileName)
+
+      publicUrl = publicData.publicUrl
     }
-    alert('Link cartella Google Drive salvato con successo!')
-    if (onProfileUpdated) onProfileUpdated()
-  }
 
-  async function handleSaveReferto(e: React.FormEvent) {
-    e.preventDefault()
-    if (!profilo?.id) return
-    setSaving(true)
-
-    const { error } = await supabase.from('referti').insert({
+    const { error: dbError } = await supabase.from('referti').insert({
       profilo_id: profilo.id,
       titolo,
       tipo,
       note: note || null,
-      url_documento: link || null
+      url_documento: publicUrl,
+      file_path: filePath
     })
 
-    setSaving(false)
-    if (error) {
-      alert(`Errore salvataggio referto: ${error.message}`)
+    setUploading(false)
+    if (dbError) {
+      alert(`Errore salvataggio referto: ${dbError.message}`)
       return
     }
+
     setTitolo('')
     setNote('')
-    setLink('')
+    setSelectedFile(null)
     loadReferti()
+    alert('Documento caricato e salvato con successo su Supabase Storage!')
   }
 
   async function handleGenerateAiSummary() {
     setSummaryLoading(true)
     setAiSummary(null)
     try {
-      const refertiText = referti.map(r => `- ${r.titolo} (${r.tipo}): ${r.note || 'Nessuna nota'} [Link: ${r.url_documento || 'N/A'}]`).join('\n')
-      const prompt = `Analizza i seguenti referti medici e documenti dell'utente e genera un riepilogo clinico strutturato con le azioni consigliate al momento:\n\nCartella Google Drive: ${driveFolderInput || 'Non specificata'}\n\nElenco Referti:\n${refertiText}`
+      const refertiText = referti.map(r => `- ${r.titolo} (${r.tipo}): ${r.note || 'Nessuna nota'} [URL: ${r.url_documento || 'N/A'}]`).join('\n')
+      const prompt = `Analizza i seguenti referti medici e documenti caricati dall'utente e genera un riepilogo clinico strutturato con le azioni consigliate al momento:\n\nElenco Referti:\n${refertiText}`
 
       const res = await fetch('/api/chat', {
         method: 'POST',
@@ -116,46 +127,29 @@ export default function RefertiTab({ profilo, onProfileUpdated }: { profilo: any
     setSummaryLoading(false)
   }
 
-  async function handleDeleteReferto(id: string) {
+  async function handleDeleteReferto(id: string, filePath: string | null) {
     if (!confirm('Eliminare questo referto?')) return
+    if (filePath) {
+      await supabase.storage.from('referti-medici').remove([filePath])
+    }
     await supabase.from('referti').delete().eq('id', id)
     loadReferti()
   }
 
   return (
     <div className="space-y-6">
-      {/* Sezione Cartella Google Drive & Link Cloud */}
+      {/* Sezione Supabase Storage & AI Summary */}
       <div className="bg-slate-800 p-5 rounded-2xl border border-slate-700 space-y-4 shadow-xl">
-        <div className="flex items-center gap-2">
-          <FolderOpen className="w-5 h-5 text-emerald-400" />
-          <h2 className="font-bold text-lg text-slate-200">Cartella Google Drive &amp; Referti</h2>
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <ShieldCheck className="w-5 h-5 text-emerald-400" />
+            <h2 className="font-bold text-lg text-slate-200">Supabase Storage &amp; Referti</h2>
+          </div>
+          <span className="text-[10px] bg-emerald-500/10 text-emerald-400 px-2.5 py-1 rounded-lg font-semibold">Cloud Sicuro</span>
         </div>
         <p className="text-xs text-slate-400">
-          Collega la cartella condivisa di Google Drive contenente i tuoi referti. L&apos;AI potrà leggerli e sintetizzarli su richiesta.
+          Carica direttamente i tuoi referti in formato PDF o immagine. Verranno salvati in modo sicuro su Supabase Storage e potrai generarne un riepilogo clinico con l&apos;AI in un click.
         </p>
-
-        <form onSubmit={handleSaveDriveFolder} className="space-y-3 bg-slate-900 p-4 rounded-xl border border-slate-700">
-          <label className="text-xs text-slate-300 font-semibold flex items-center gap-1.5">
-            <FolderOpen className="w-4 h-4 text-emerald-400" /> Link Cartella Google Drive (Condiviso)
-          </label>
-          <div className="flex gap-2">
-            <input
-              type="url"
-              value={driveFolderInput}
-              onChange={e => setDriveFolderInput(e.target.value)}
-              placeholder="https://drive.google.com/drive/folders/..."
-              className="flex-1 bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-sm text-slate-100 focus:outline-none focus:border-emerald-500"
-            />
-            <button
-              type="submit"
-              disabled={savingFolder}
-              className="bg-emerald-600 hover:bg-emerald-500 text-white font-semibold px-4 py-2 rounded-xl text-xs transition shrink-0"
-            >
-              {savingFolder ? 'Salvataggio...' : 'Salva Link'}
-            </button>
-          </div>
-          <p className="text-[10px] text-slate-500 italic">Suggerimento: imposta i permessi della cartella su &quot;Chiunque abbia il link può visualizzare&quot;.</p>
-        </form>
 
         {/* Pulsante Riepilogo AI Referti */}
         <div className="pt-2">
@@ -179,12 +173,14 @@ export default function RefertiTab({ profilo, onProfileUpdated }: { profilo: any
         )}
       </div>
 
-      {/* Form inserimento singolo referto */}
+      {/* Form Caricamento File */}
       <div className="bg-slate-800 p-5 rounded-2xl border border-slate-700 space-y-4">
-        <h3 className="font-bold text-sm text-slate-200">Aggiungi Singolo Referto</h3>
-        <form onSubmit={handleSaveReferto} className="space-y-3">
+        <h3 className="font-bold text-sm text-slate-200 flex items-center gap-2">
+          <FileUp className="w-4 h-4 text-sky-400" /> Carica Nuovo Documento
+        </h3>
+        <form onSubmit={handleUploadAndSave} className="space-y-3">
           <div>
-            <label className="text-xs text-slate-400">Titolo</label>
+            <label className="text-xs text-slate-400">Titolo Documento</label>
             <input
               type="text"
               value={titolo}
@@ -195,7 +191,7 @@ export default function RefertiTab({ profilo, onProfileUpdated }: { profilo: any
             />
           </div>
           <div>
-            <label className="text-xs text-slate-400">Tipo documento</label>
+            <label className="text-xs text-slate-400">Tipo di esame / documento</label>
             <select
               value={tipo}
               onChange={e => setTipo(e.target.value)}
@@ -210,13 +206,12 @@ export default function RefertiTab({ profilo, onProfileUpdated }: { profilo: any
             </select>
           </div>
           <div>
-            <label className="text-xs text-slate-400">Link Documento Google Drive (opzionale)</label>
+            <label className="text-xs text-slate-400">Seleziona File (PDF o Immagine)</label>
             <input
-              type="url"
-              value={link}
-              onChange={e => setLink(e.target.value)}
-              placeholder="https://drive.google.com/file/d/..."
-              className="w-full mt-1 bg-slate-900 border border-slate-700 rounded-xl px-4 py-3 text-sm text-slate-100 focus:outline-none focus:border-emerald-500"
+              type="file"
+              accept=".pdf,image/*"
+              onChange={e => setSelectedFile(e.target.files?.[0] || null)}
+              className="w-full mt-1 bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-300 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-emerald-600 file:text-white hover:file:bg-emerald-500"
             />
           </div>
           <div>
@@ -224,17 +219,18 @@ export default function RefertiTab({ profilo, onProfileUpdated }: { profilo: any
             <textarea
               value={note}
               onChange={e => setNote(e.target.value)}
-              placeholder="Es. Valori nei limiti, controllo tra 6 mesi..."
-              rows={3}
+              placeholder="Es. Valori nella norma..."
+              rows={2}
               className="w-full mt-1 bg-slate-900 border border-slate-700 rounded-xl px-4 py-3 text-sm text-slate-100 focus:outline-none focus:border-emerald-500"
             />
           </div>
           <button
             type="submit"
-            disabled={saving}
-            className="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-semibold py-2.5 rounded-xl text-sm transition shadow"
+            disabled={uploading}
+            className="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-semibold py-3 rounded-xl text-sm transition shadow flex items-center justify-center gap-2"
           >
-            {saving ? 'Salvataggio...' : 'Salva Referto'}
+            <Upload className="w-4 h-4" />
+            {uploading ? 'Caricamento su Supabase...' : 'Carica e Salva Documento'}
           </button>
         </form>
       </div>
@@ -242,36 +238,36 @@ export default function RefertiTab({ profilo, onProfileUpdated }: { profilo: any
       {/* Elenco referti */}
       <div className="bg-slate-800 p-5 rounded-2xl border border-slate-700 space-y-3">
         <h3 className="font-bold text-sm text-slate-200 flex items-center gap-2">
-          <FileText className="w-4 h-4 text-sky-400" /> Referti salvati ({referti.length})
+          <FileText className="w-4 h-4 text-sky-400" /> Documenti Salvati ({referti.length})
         </h3>
         {loading ? (
           <p className="text-xs text-slate-500 italic">Caricamento...</p>
         ) : referti.length === 0 ? (
-          <p className="text-xs text-slate-500 italic">Nessun referto salvato.</p>
+          <p className="text-xs text-slate-500 italic">Nessun documento caricato.</p>
         ) : (
           <div className="space-y-2">
             {referti.map(r => (
-              <div key={r.id} className="bg-slate-900 p-3 rounded-xl border border-slate-700/50 space-y-2">
+              <div key={r.id} className="bg-slate-900 p-3.5 rounded-xl border border-slate-700/50 space-y-2">
                 <div className="flex justify-between items-start gap-2">
                   <div className="min-w-0">
                     <p className="font-bold text-sm text-slate-100 truncate">{r.titolo}</p>
                     <p className="text-xs text-slate-400">{r.tipo.replace(/_/g, ' ')} • {new Date(r.created_at).toLocaleDateString()}</p>
                     {r.note && <p className="text-xs text-slate-300 mt-1">{r.note}</p>}
                   </div>
-                  <div className="flex items-center gap-1 shrink-0">
+                  <div className="flex items-center gap-1.5 shrink-0">
                     {r.url_documento && (
                       <a
                         href={r.url_documento}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="p-2 bg-sky-500/10 text-sky-400 rounded-lg hover:bg-sky-500/20 transition"
-                        title="Apri documento"
+                        title="Visualizza file"
                       >
                         <ExternalLink className="w-4 h-4" />
                       </a>
                     )}
                     <button
-                      onClick={() => handleDeleteReferto(r.id)}
+                      onClick={() => handleDeleteReferto(r.id, r.file_path)}
                       className="p-2 bg-rose-500/10 text-rose-400 rounded-lg hover:bg-rose-500/20 transition"
                       title="Elimina"
                     >
