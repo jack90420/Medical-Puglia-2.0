@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useEffect } from 'react'
-import { Calendar, MessageSquare, Activity, BarChart2, Settings, Plus, Flame, ArrowLeft, ArrowRight, LogOut, CheckCircle2, UserCheck, Shield, FileText } from 'lucide-react'
+import { Calendar, MessageSquare, Activity, BarChart2, Settings, Plus, Flame, ArrowLeft, ArrowRight, LogOut, CheckCircle2, UserCheck, Shield, FileText, Search, FolderOpen } from 'lucide-react'
 import { createClient } from '@/app/utils/supabase/client'
 import { useRouter } from 'next/navigation'
 import ChatTab from '@/app/components/ChatTab'
@@ -291,15 +291,15 @@ export default function DiarioPage() {
           </button>
         </div>
         <div className="flex items-center gap-1">
-          <button onClick={() => setShowFoodSearchModal(true)} className="p-2 hover:bg-slate-700 rounded-full transition">
+          <button onClick={() => setShowFoodSearchModal(true)} className="p-2 hover:bg-slate-700 rounded-full transition" title="Cerca alimento">
             <Search className="w-5 h-5 text-emerald-400" />
           </button>
           <button
-            onClick={handleConnectGoogleDrive}
-            className={`p-2 hover:bg-slate-700 rounded-full transition ${connectingDrive ? 'bg-rose-600 text-white border-rose-500 animate-pulse' : 'bg-slate-800 text-slate-300 border-slate-700 hover:bg-slate-700'}`}
-            title="Connetti Google Drive"
+            onClick={() => setActiveTab('referti')}
+            className="p-2 bg-slate-800 text-emerald-400 border border-slate-700 rounded-full hover:bg-slate-700 transition"
+            title="Gestisci Google Drive & Referti"
           >
-            {connectingDrive ? <div className="spinner border-2 border-rose-500 rounded-full w-5 h-5 animate-spin"></div> : <FolderOpen className="w-5 h-5 text-emerald-400" />}
+            <FolderOpen className="w-5 h-5" />
           </button>
         </div>
       </header>
