@@ -1,0 +1,20 @@
+<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512' width='512' height='512'>
+  <defs>
+    <linearGradient id='bgGrad' x1='0%' y1='0%' x2='100%' y2='100%'>
+      <stop offset='0%' stop-color='#0f172a'/>
+      <stop offset='100%' stop-color='#065f46'/>
+    </linearGradient>
+    <linearGradient id='iconGrad' x1='0%' y1='0%' x2='100%' y2='100%'>
+      <stop offset='0%' stop-color='#34d399'/>
+      <stop offset='100%' stop-color='#38bdf8'/>
+    </linearGradient>
+  </defs>
+  <rect width='512' height='512' rx='110' fill='url(#bgGrad)'/>
+  <!-- Medical Cross / Shield -->
+  <path d='M256 90l110 50v110c0 80-50 140-110 170-60-30-110-90-110-170V140z' fill='url(#iconGrad)' opacity='0.2'/>
+  <!-- Cross -->
+  <rect x='226' y='160' width='60' height='192' rx='12' fill='url(#iconGrad)'/>
+  <rect x='160' y='226' width='192' height='60' rx='12' fill='url(#iconGrad)'/>
+  <!-- Smile / Leaf accent -->
+  <path d='M190 340c35 30 97 30 132 0' stroke='#34d399' stroke-width='16' stroke-linecap='round' fill='none'/>
+</svg>

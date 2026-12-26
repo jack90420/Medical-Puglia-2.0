@@ -261,7 +261,7 @@ export default function DiarioPage() {
             </div>
           )}
           <div className="text-left min-w-0">
-            <h1 className="font-bold text-lg text-slate-100 leading-tight">NutriMed AI</h1>
+            <h1 className="font-bold text-lg text-slate-100 leading-tight">HappyDoctor</h1>
             <p className="text-xs text-slate-400 truncate">{profilo?.nome ? `${profilo.nome} · ` : ''}{selectedDate}</p>
           </div>
         </div>

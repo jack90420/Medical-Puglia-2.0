@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "description": "Android Studio TWA Configuration wrapper files",
   "appId": "com.medicalpuglia.app",
-  "appName": "NutriMed AI",
+  "appName": "HappyDoctor",
   "host": "medical-puglia-5zwzidk7u-acalora98-9425.vercel.app",
   "launchUrl": "/",
   "themeColor": "#0f172a",

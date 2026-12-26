@@ -6,8 +6,8 @@ import './globals.css'
 const inter = Inter({ subsets: ['latin'] })
 
 export const metadata: Metadata = {
-  title: 'NutriMed AI - Diario Alimentare & Clinico',
-  description: 'App nutrizionale avanzata con intelligenza artificiale e supporto medico',
+  title: 'HappyDoctor - Assistente Salute & Nutrizione',
+  description: 'App nutrizionale e clinica avanzata con intelligenza artificiale',
   manifest: '/manifest.json',
   themeColor: '#0f172a',
 }

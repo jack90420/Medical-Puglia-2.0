@@ -1,6 +1,6 @@
 {
-  "name": "NutriMed AI - Diario e Clinica",
-  "short_name": "NutriMed AI",
+  "name": "HappyDoctor - Il tuo assistente di salute e nutrizione",
+  "short_name": "HappyDoctor",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
