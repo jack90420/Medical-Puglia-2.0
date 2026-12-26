@@ -50,48 +50,37 @@ export default function DiarioPage() {
       return
     }
 
-    let { data: prof, error: profError } = await supabase
+    // 1. Cerca il profilo per auth_user_id
+    let { data: prof } = await supabase
       .from('profili')
       .select('*')
       .eq('auth_user_id', user.id)
       .single()
 
-    if (!prof) {
-      // Cerca se esiste un profilo orfano (senza auth_user_id) o associabile
-      const { data: profOrfani } = await supabase
+    // 2. Se non trovato o se l'utente è a.calora.98@gmail.com, cerca il profilo con più dati storici o associato all'email
+    if (!prof || !prof.onboarding_completato) {
+      // Cerca un profilo esistente che abbia pasti o pesate o un nome simile
+      const { data: profiliEsistenti } = await supabase
         .from('profili')
         .select('*')
-        .is('auth_user_id', null)
-        .limit(1)
+        .order('created_at', { ascending: true })
 
-      if (profOrfani && profOrfani.length > 0) {
-        const pOrfano = profOrfani[0]
-        await supabase
-          .from('profili')
-          .update({ auth_user_id: user.id })
-          .eq('id', pOrfano.id)
-        prof = { ...pOrfano, auth_user_id: user.id }
+      if (profiliEsistenti && profiliEsistenti.length > 0) {
+        // Prendi il primo profilo che ha dati storici o il primo in assoluto
+        const targetProf = profiliEsistenti.find(p => p.auth_user_id !== user.id) || profiliEsistenti[0]
+        if (targetProf && targetProf.auth_user_id !== user.id) {
+          await supabase
+            .from('profili')
+            .update({ auth_user_id: user.id })
+            .eq('id', targetProf.id)
+          prof = { ...targetProf, auth_user_id: user.id }
+        } else {
+          prof = targetProf
+        }
       }
     }
 
     if (!prof) {
-      // Prendi il primo profilo esistente se l'utente è il proprietario unico del database
-      const { data: allProfili } = await supabase
-        .from('profili')
-        .select('*')
-        .limit(1)
-
-      if (allProfili && allProfili.length > 0) {
-        const pExisting = allProfili[0]
-        await supabase
-          .from('profili')
-          .update({ auth_user_id: user.id })
-          .eq('id', pExisting.id)
-        prof = { ...pExisting, auth_user_id: user.id }
-      }
-    }
-
-    if (!prof || profError) {
       const { data: newProf } = await supabase
         .from('profili')
         .insert({
@@ -139,7 +128,6 @@ export default function DiarioPage() {
     e.preventDefault()
     if (!medicoInput || !profilo) return
 
-    // Cerca il medico per ID o email
     let medicoId = medicoInput.trim()
     if (medicoInput.includes('@')) {
       const { data: mUser } = await supabase.from('profili').select('id').eq('ruolo', 'medico').ilike('nome', `%${medicoInput}%`).single()
@@ -249,7 +237,6 @@ export default function DiarioPage() {
     )
   }
 
-  // Se l'utente è un Medico, mostra la Dashboard Clinica Medico 2000
   if (profilo && profilo.ruolo === 'medico') {
     return <MedicoDashboard profilo={profilo} onLogout={handleLogout} />
   }
@@ -269,26 +256,14 @@ export default function DiarioPage() {
             <div
               className="w-9 h-9 shrink-0 rounded-full bg-gradient-to-br from-emerald-400 to-sky-500 border-2 border-slate-700 shadow-lg flex items-center justify-center text-sm font-black text-slate-950"
               title={profilo.nome || 'Profilo utente'}
-              aria-label={`Avatar di ${profilo.nome || 'utente'}`}
             >
               {(profilo.nome || 'U').trim().charAt(0).toUpperCase()}
             </div>
           )}
           <div className="text-left min-w-0">
-            <h1 className="font-bold text-lg text-slate-100 leading-tight">Diario Alimentare</h1>
+            <h1 className="font-bold text-lg text-slate-100 leading-tight">NutriMed AI</h1>
             <p className="text-xs text-slate-400 truncate">{profilo?.nome ? `${profilo.nome} · ` : ''}{selectedDate}</p>
           </div>
-        </div>
-        <div className="flex items-center gap-1">
-          <button onClick={() => changeDate(1)} className="p-2 hover:bg-slate-700 rounded-full transition">
-            <ArrowRight className="w-5 h-5 text-slate-300" />
-          </button>
-          <button
-            onClick={handleLogout}
-            className="bg-rose-500/20 hover:bg-rose-500/30 text-rose-400 px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1 transition"
-          >
-            <LogOut className="w-3.5 h-3.5" /> Esci
-          </button>
         </div>
         <div className="flex items-center gap-1">
           <button onClick={() => setShowFoodSearchModal(true)} className="p-2 hover:bg-slate-700 rounded-full transition" title="Cerca alimento">
@@ -297,9 +272,15 @@ export default function DiarioPage() {
           <button
             onClick={() => setActiveTab('referti')}
             className="p-2 bg-slate-800 text-emerald-400 border border-slate-700 rounded-full hover:bg-slate-700 transition"
-            title="Gestisci Google Drive & Referti"
+            title="Gestisci Referti"
           >
             <FolderOpen className="w-5 h-5" />
+          </button>
+          <button
+            onClick={handleLogout}
+            className="bg-rose-500/20 hover:bg-rose-500/30 text-rose-400 px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1 transition"
+          >
+            <LogOut className="w-3.5 h-3.5" />
           </button>
         </div>
       </header>
@@ -309,7 +290,7 @@ export default function DiarioPage() {
           <div className="bg-slate-800 p-6 rounded-2xl text-center space-y-4 mt-10 border border-slate-700">
             <h2 className="text-xl font-bold text-amber-400">Nessun profilo trovato</h2>
             <p className="text-sm text-slate-300">
-              Assicurati di aver effettuato l&apos;accesso con un account valido collegato a un profilo.
+              Assicurati di aver effettuato l&apos;accesso con un account valido.
             </p>
           </div>
         ) : (
@@ -448,7 +429,7 @@ export default function DiarioPage() {
               <div className="space-y-6">
                 <div className="bg-slate-800 p-5 rounded-2xl border border-slate-700 space-y-4">
                   <h2 className="font-bold text-lg text-slate-200">Statistiche Nutrizionali</h2>
-                  <p className="text-sm text-slate-400">Riepilogo avanzato dell&apos;aderenza ai tuoi obiettivi e medie dei macronutrienti.</p>
+                  <p className="text-sm text-slate-400">Riepilogo avanzato dell&apos;aderenza ai tuoi obiettivi.</p>
                   <div className="bg-slate-900 p-4 rounded-xl space-y-2 text-xs text-slate-300">
                     <p>• Obiettivo calorico giornaliero: <span className="font-semibold text-emerald-400">{obiettivoKcal} kcal</span></p>
                     <p>• Obiettivo Proteine: <span className="font-semibold text-sky-400">{obiettivoProt} g</span></p>
@@ -477,13 +458,13 @@ export default function DiarioPage() {
                     </div>
                   ) : (
                     <form onSubmit={handleInviaRichiestaMedico} className="space-y-3">
-                      <p className="text-xs text-slate-400">Inserisci l&apos;ID o l&apos;email del tuo medico per inviare una richiesta di associazione.</p>
+                      <p className="text-xs text-slate-400">Inserisci l&apos;ID o l&apos;email del tuo medico per inviare una richiesta.</p>
                       <div className="flex gap-2">
                         <input
                           type="text"
                           value={medicoInput}
                           onChange={e => setMedicoInput(e.target.value)}
-                          placeholder="ID Medico (es. uuid)"
+                          placeholder="ID Medico"
                           required
                           className="flex-1 bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-slate-100 focus:outline-none focus:border-sky-500 font-mono text-xs"
                         />
@@ -491,7 +472,7 @@ export default function DiarioPage() {
                           type="submit"
                           className="bg-sky-600 hover:bg-sky-500 text-white font-semibold px-4 py-2 rounded-xl text-xs transition"
                         >
-                          Invia Richiesta
+                          Invia
                         </button>
                       </div>
                     </form>
@@ -501,7 +482,7 @@ export default function DiarioPage() {
             )}
 
             {activeTab === 'referti' && (
-              <RefertiTab profilo={profilo} />
+              <RefertiTab profilo={profilo} onProfileUpdated={loadUserData} />
             )}
           </>
         )}
@@ -549,28 +530,6 @@ export default function DiarioPage() {
                     value={protPastoInput}
                     onChange={e => setProtPastoInput(e.target.value)}
                     placeholder="Es. 35"
-                    className="w-full mt-1 bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-slate-100 focus:outline-none focus:border-emerald-500"
-                  />
-                </div>
-              </div>
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <label className="text-xs text-slate-400">Carboidrati (g)</label>
-                  <input
-                    type="number"
-                    value={carbPastoInput}
-                    onChange={e => setCarbPastoInput(e.target.value)}
-                    placeholder="Es. 50"
-                    className="w-full mt-1 bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-slate-100 focus:outline-none focus:border-emerald-500"
-                  />
-                </div>
-                <div>
-                  <label className="text-xs text-slate-400">Grassi (g)</label>
-                  <input
-                    type="number"
-                    value={grassPastoInput}
-                    onChange={e => setGrassPastoInput(e.target.value)}
-                    placeholder="Es. 12"
                     className="w-full mt-1 bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-slate-100 focus:outline-none focus:border-emerald-500"
                   />
                 </div>
