@@ -4,7 +4,7 @@
   "description": "Android Studio TWA Configuration wrapper files",
   "appId": "com.medicalpuglia.app",
   "appName": "HappyDoctor",
-  "host": "medical-puglia-5zwzidk7u-acalora98-9425.vercel.app",
+  "host": "medical-puglia-99olk5pj9-acalora98-9425.vercel.app",
   "launchUrl": "/",
   "themeColor": "#0f172a",
   "navigationColor": "#0f172a",

@@ -5,7 +5,7 @@ const config: CapacitorConfig = {
   appName: 'HappyDoctor',
   webDir: 'ios-shell/www',
   server: {
-    url: 'https://medical-puglia-5zwzidk7u-acalora98-9425.vercel.app',
+    url: 'https://medical-puglia-99olk5pj9-acalora98-9425.vercel.app',
     cleartext: false,
     allowNavigation: ['medical-puglia-app.vercel.app'],
   },
