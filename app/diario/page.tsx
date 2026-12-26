@@ -11,9 +11,10 @@ import MedicoDashboard from '@/app/components/MedicoDashboard'
 import RefertiTab from '@/app/components/RefertiTab'
 import FoodSearchModal from '@/app/components/FoodSearchModal'
 import NutriBotMascot from '@/app/components/NutriBotMascot'
+import ExportReportTab from '@/app/components/ExportReportTab'
 
 export default function DiarioPage() {
-  const [activeTab, setActiveTab] = useState<'diario' | 'chat' | 'peso' | 'statistiche' | 'impostazioni' | 'medico' | 'referti'>('diario')
+  const [activeTab, setActiveTab] = useState<'diario' | 'chat' | 'peso' | 'statistiche' | 'impostazioni' | 'medico' | 'referti' | 'report'>('diario')
   const [selectedDate, setSelectedDate] = useState<string>(new Date().toISOString().split('T')[0])
   const [profilo, setProfilo] = useState<any>(null)
   const [pasti, setPasti] = useState<any[]>([])
@@ -484,6 +485,10 @@ export default function DiarioPage() {
             {activeTab === 'referti' && (
               <RefertiTab profilo={profilo} onProfileUpdated={loadUserData} />
             )}
+
+            {activeTab === 'report' && (
+              <ExportReportTab profilo={profilo} />
+            )}
           </>
         )}
       </div>
@@ -554,7 +559,7 @@ export default function DiarioPage() {
         </div>
       )}
 
-      <nav className="w-full max-w-md bg-slate-800 border-t border-slate-700 fixed bottom-0 grid grid-cols-6 py-2 px-1 z-40 shadow-lg">
+      <nav className="w-full max-w-md bg-slate-800 border-t border-slate-700 fixed bottom-0 grid grid-cols-7 py-2 px-1 z-40 shadow-lg">
         <button onClick={() => setActiveTab('diario')} className={`flex flex-col items-center py-1 transition ${activeTab === 'diario' ? 'text-emerald-400 font-bold' : 'text-slate-400 hover:text-slate-200'}`}>
           <Calendar className="w-5 h-5" /><span className="text-[10px] mt-1">Diario</span>
         </button>
@@ -563,6 +568,9 @@ export default function DiarioPage() {
         </button>
         <button onClick={() => setActiveTab('referti')} className={`flex flex-col items-center py-1 transition ${activeTab === 'referti' ? 'text-emerald-400 font-bold' : 'text-slate-400 hover:text-slate-200'}`}>
           <FileText className="w-5 h-5" /><span className="text-[10px] mt-1">Referti</span>
+        </button>
+        <button onClick={() => setActiveTab('report')} className={`flex flex-col items-center py-1 transition ${activeTab === 'report' ? 'text-emerald-400 font-bold' : 'text-slate-400 hover:text-slate-200'}`}>
+          <FileText className="w-5 h-5 text-sky-400" /><span className="text-[10px] mt-1">Report</span>
         </button>
         <button onClick={() => setActiveTab('peso')} className={`flex flex-col items-center py-1 transition ${activeTab === 'peso' ? 'text-emerald-400 font-bold' : 'text-slate-400 hover:text-slate-200'}`}>
           <Activity className="w-5 h-5" /><span className="text-[10px] mt-1">Peso</span>
