@@ -106,7 +106,7 @@ export default function ImpostazioniTab({ profilo, onProfiloUpdated }: { profilo
             <div className="flex justify-between items-center mb-1">
               <label className="text-xs text-slate-300 font-bold">Inserisci Chiave API ({provider === 'antigravity' ? 'Antigravity' : 'OpenRouter'})</label>
               <a
-                href={provider === 'antigravity' ? 'https://antigravity.ai' : 'https://openrouter.ai/keys'}
+                href={provider === 'antigravity' ? 'https://antigravity.google' : 'https://openrouter.ai/keys'}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="text-[11px] text-emerald-400 hover:underline flex items-center gap-1 font-medium"

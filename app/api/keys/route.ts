@@ -32,29 +32,29 @@ export async function POST(request: Request) {
     const chiaveCifrata = encryptApiKey(api_key)
 
     const { data: existingKey } = await supabase
-      .from('api_keys')
-      .select('id')
+      .from('user_api_keys')
+      .select('profilo_id')
       .eq('profilo_id', profilo_id)
       .eq('provider', provider)
       .single()
 
     if (existingKey) {
       await supabase
-        .from('api_keys')
+        .from('user_api_keys')
         .update({
           chiave_cifrata: chiaveCifrata,
-          modello_preferito: modello_preferito || 'anthropic/claude-3.5-sonnet',
-          aggiornato_at: new Date().toISOString()
+          modello_preferito: modello_preferito || 'antygravity/claude-5',
         })
-        .eq('id', existingKey.id)
+        .eq('profilo_id', profilo_id)
+        .eq('provider', provider)
     } else {
       await supabase
-        .from('api_keys')
+        .from('user_api_keys')
         .insert({
           profilo_id: profilo_id,
           provider: provider,
           chiave_cifrata: chiaveCifrata,
-          modello_preferito: modello_preferito || 'anthropic/claude-3.5-sonnet'
+          modello_preferito: modello_preferito || 'antygravity/claude-5'
         })
     }
 

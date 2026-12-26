@@ -26,7 +26,7 @@ export async function POST(request: Request) {
     const dataOggi = data_corrente || new Date().toISOString().split('T')[0]
 
     const { data: apiData } = await supabase
-      .from('api_keys')
+      .from('user_api_keys')
       .select('chiave_cifrata, modello_preferito')
       .eq('profilo_id', profilo.id)
       .single()
