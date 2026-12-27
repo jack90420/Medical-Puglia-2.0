@@ -68,7 +68,7 @@ export default function MedicoDashboard({ profilo, onLogout }: { profilo: any, o
     setPazienteSelezionato(paz)
 
     const { data: pasti } = await supabase
-      .from('pasti')
+      .from('diario_giornaliero')
       .select('*')
       .eq('profilo_id', paz.id)
       .order('data', { ascending: false })

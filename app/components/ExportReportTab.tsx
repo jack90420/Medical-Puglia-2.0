@@ -13,9 +13,9 @@ export default function ExportReportTab({ profilo }: { profilo: any }) {
     if (!profilo?.id) return
     setGenerating(true)
     try {
-      // 1. Carica pasti recenti
+      // 1. Carica diario recente
       const { data: pasti } = await supabase
-        .from('pasti')
+        .from('diario_giornaliero')
         .select('*')
         .eq('profilo_id', profilo.id)
         .order('data', { ascending: false })

@@ -11,10 +11,10 @@ export async function GET() {
       .select('id, nome, ruolo')
       .limit(5)
 
-    // 2. Testa lettura pasti
-    const { data: pasti, error: pastiError } = await supabase
-      .from('pasti')
-      .select('id, tipo_pasto, kcal')
+    // 2. Testa lettura diario giornaliero
+    const { data: diario, error: diarioError } = await supabase
+      .from('diario_giornaliero')
+      .select('id, data, kcal')
       .limit(5)
 
     // 3. Testa lettura referti
@@ -28,14 +28,14 @@ export async function GET() {
       app: 'HappyDoctor',
       timestamp: new Date().toISOString(),
       database: {
-        connected: !profError && !pastiError,
+        connected: !profError && !diarioError,
         profiliCount: profili?.length || 0,
         profili: profili || [],
-        pastiCount: pasti?.length || 0,
+        diarioCount: diario?.length || 0,
         refertiCount: referti?.length || 0,
         errors: {
           profili: profError?.message || null,
-          pasti: pastiError?.message || null,
+          diario: diarioError?.message || null,
           referti: refError?.message || null
         }
       }
