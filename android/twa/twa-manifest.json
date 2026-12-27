@@ -1,8 +1,8 @@
 {
-  "packageId": "com.medicalpuglia.app",
+  "packageId": "com.happydoctor.app",
   "host": "medical-puglia-app.vercel.app",
-  "name": "Diario Alimentare AI",
-  "launcherName": "Diario AI",
+  "name": "HappyDoctor - Assistente Salute & Nutrizione",
+  "launcherName": "HappyDoctor",
   "display": "standalone",
   "themeColor": "#0f172a",
   "themeColorDark": "#0f172a",
@@ -15,7 +15,7 @@
   "iconUrl": "https://medical-puglia-app.vercel.app/icons/medical-puglia-512.png",
   "maskableIconUrl": "https://medical-puglia-app.vercel.app/icons/medical-puglia-512.png",
   "appVersion": "1.0.0",
-  "appVersionCode": 1,
+  "appVersionCode": 2,
   "signingKey": {
     "path": "../release-key.jks",
     "alias": "medical-puglia"
