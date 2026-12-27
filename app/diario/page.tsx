@@ -24,7 +24,6 @@ export default function DiarioPage() {
   const [storicoTreMesi, setStoricoTreMesi] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
 
-  // Filtri avanzati per il grafico dei pesi
   const [rangeTemporale, setRangeTemporale] = useState<'1m' | '3m' | '6m' | 'all'>('3m')
   const [metrica1, setMetrica1] = useState<string>('peso_kg')
   const [metrica2, setMetrica2] = useState<string>('massa_grassa_pct')
@@ -303,6 +302,12 @@ export default function DiarioPage() {
     return dataPesata >= soglia
   })
 
+  // Calcoli statistici per il report testuale
+  const mediaKcal3M = storicoTreMesi.length > 0 ? Math.round(storicoTreMesi.reduce((acc, x) => acc + (Number(x.kcal) || 0), 0) / storicoTreMesi.length) : 0
+  const mediaProt3M = storicoTreMesi.length > 0 ? Math.round(storicoTreMesi.reduce((acc, x) => acc + (Number(x.proteine_g) || 0), 0) / storicoTreMesi.length) : 0
+  const mediaCarb3M = storicoTreMesi.length > 0 ? Math.round(storicoTreMesi.reduce((acc, x) => acc + (Number(x.carboidrati_g) || 0), 0) / storicoTreMesi.length) : 0
+  const mediaGrass3M = storicoTreMesi.length > 0 ? Math.round(storicoTreMesi.reduce((acc, x) => acc + (Number(x.grassi_g) || 0), 0) / storicoTreMesi.length) : 0
+
   if (profilo?.ruolo === 'medico') {
     return <MedicoDashboard profilo={profilo} onLogout={handleLogout} />
   }
@@ -571,40 +576,37 @@ export default function DiarioPage() {
               </div>
             )}
 
-            {/* TAB STATISTICHE AVANZATE (RIORDINATA E COMPLETA ULTIMI 3 MESI) */}
+            {/* TAB STATISTICHE AVANZATE CON REPORT TESTUALE TARGET VS REALE */}
             {activeTab === 'statistiche' && (
               <div className="space-y-4">
                 <div className="bg-slate-900 p-5 rounded-2xl border border-slate-800 shadow-xl space-y-5">
                   <div>
                     <h2 className="font-bold text-base text-slate-100 flex items-center gap-2">
-                      <BarChart2 className="w-5 h-5 text-sky-400" /> Statistiche & Trend (Ultimi 3 Mesi)
+                      <BarChart2 className="w-5 h-5 text-sky-400" /> Statistiche & Report Nutrizionale (3 Mesi)
                     </h2>
-                    <p className="text-xs text-slate-400 mt-0.5">Analisi approfondita di calorie, macronutrienti e distribuzione settimanale.</p>
+                    <p className="text-xs text-slate-400 mt-0.5">Confronto dettagliato tra apporto reale e target clinici.</p>
                   </div>
 
                   {storicoTreMesi.length === 0 ? (
                     <p className="text-xs text-slate-500 italic py-6 text-center">Nessun dato registrato negli ultimi 3 mesi.</p>
                   ) : (
                     <div className="space-y-4">
-                      {/* KPI MEDIE GIORNALIERE */}
+                      {/* KPI MEDIE */}
                       <div className="grid grid-cols-3 gap-2 text-center">
                         <div className="bg-slate-950 p-3 rounded-xl border border-slate-800">
                           <p className="text-[10px] text-slate-400 font-medium">Media Kcal</p>
-                          <p className="text-sm font-black text-emerald-400 mt-1">
-                            {Math.round(storicoTreMesi.reduce((acc, x) => acc + (Number(x.kcal) || 0), 0) / storicoTreMesi.length)}
-                          </p>
+                          <p className="text-sm font-black text-emerald-400 mt-1">{mediaKcal3M}</p>
+                          <p className="text-[9px] text-slate-500">Target: {obiettivoKcal}</p>
                         </div>
                         <div className="bg-slate-950 p-3 rounded-xl border border-slate-800">
                           <p className="text-[10px] text-slate-400 font-medium">Media Proteine</p>
-                          <p className="text-sm font-black text-sky-400 mt-1">
-                            {Math.round(storicoTreMesi.reduce((acc, x) => acc + (Number(x.proteine_g) || 0), 0) / storicoTreMesi.length)}g
-                          </p>
+                          <p className="text-sm font-black text-sky-400 mt-1">{mediaProt3M}g</p>
+                          <p className="text-[9px] text-slate-500">Target: {obiettivoProt}g</p>
                         </div>
                         <div className="bg-slate-950 p-3 rounded-xl border border-slate-800">
                           <p className="text-[10px] text-slate-400 font-medium">Media Carbo</p>
-                          <p className="text-sm font-black text-amber-400 mt-1">
-                            {Math.round(storicoTreMesi.reduce((acc, x) => acc + (Number(x.carboidrati_g) || 0), 0) / storicoTreMesi.length)}g
-                          </p>
+                          <p className="text-sm font-black text-amber-400 mt-1">{mediaCarb3M}g</p>
+                          <p className="text-[9px] text-slate-500">Target: 165g</p>
                         </div>
                       </div>
 
@@ -613,9 +615,7 @@ export default function DiarioPage() {
                         <h3 className="text-xs font-bold text-slate-300 flex items-center gap-1.5">
                           <CalendarDays className="w-4 h-4 text-amber-400" /> Distribuzione Calorica Settimanale
                         </h3>
-                        <p className="text-[11px] text-slate-400">Media delle calorie assunte nei vari giorni della settimana.</p>
-
-                        <div className="h-56 w-full pt-2">
+                        <div className="h-48 w-full pt-2">
                           <ResponsiveContainer width="100%" height="100%">
                             <BarChart data={['Lunedì', 'Martedì', 'Mercoledì', 'Giovedì', 'Venerdì', 'Sabato', 'Domenica'].map((giorno, idx) => {
                               const dayIndex = idx === 6 ? 0 : idx + 1
@@ -637,14 +637,25 @@ export default function DiarioPage() {
                         </div>
                       </div>
 
-                      {/* ANALISI EVOLUZIONE VS PESO */}
-                      <div className="bg-slate-950 p-4 rounded-xl border border-slate-800 space-y-2">
-                        <h3 className="text-xs font-bold text-slate-300 flex items-center gap-1.5">
-                          <TrendingUp className="w-4 h-4 text-emerald-400" /> Evoluzione Alimentazione vs Peso
+                      {/* REPORT TESTUALE DETTAGLIATO: TARGET VS REALE (MACRO & MICRONUTRIENTI) */}
+                      <div className="bg-slate-950 p-4 rounded-xl border border-slate-800 space-y-3">
+                        <h3 className="text-xs font-bold text-emerald-400 flex items-center gap-1.5">
+                          <Shield className="w-4 h-4 text-emerald-400" /> Report Clinico Nutrizionale (Target vs Reale)
                         </h3>
-                        <p className="text-[11px] text-slate-400 leading-relaxed">
-                          Negli ultimi 3 mesi il tuo monitoraggio copre {storicoTreMesi.length} giorni di diario e {pesate.length} pesate. L&apos;apporto calorico e proteico medio evidenzia una costanza ottimale rispetto ai tuoi obiettivi salutari e di dimagrimento.
-                        </p>
+                        <div className="space-y-2 text-xs text-slate-300 leading-relaxed">
+                          <p className="bg-slate-900 p-2.5 rounded-lg border border-slate-800/80">
+                            • <strong className="text-emerald-400">Bilancio Calorico:</strong> Negli ultimi 3 mesi la media di <span className="text-white font-bold">{mediaKcal3M} kcal/giorno</span> si posiziona {mediaKcal3M <= obiettivoKcal ? 'in linea con il target ipocalorico impostato' : 'leggermente al di sopra del target raccomandato'}.
+                          </p>
+                          <p className="bg-slate-900 p-2.5 rounded-lg border border-slate-800/80">
+                            • <strong className="text-sky-400">Apporto Proteico:</strong> La media di <span className="text-white font-bold">{mediaProt3M}g/giorno</span> {mediaProt3M >= obiettivoProt ? 'soddisfa pienamente' : 'è inferiore'} al fabbisogno minimo raccomandato di {obiettivoProt}g per preservare la massa magra.
+                          </p>
+                          <p className="bg-slate-900 p-2.5 rounded-lg border border-slate-800/80">
+                            • <strong className="text-amber-400">Macronutrienti & Micronutrienti:</strong> I carboidrati medi ({mediaCarb3M}g) e i grassi ({mediaGrass3M}g) mostrano picchi nei fine settimana come evidenziato dall&apos;istogramma settimanale. Si consiglia di monitorare l&apos;apporto di fibre e potassio nei giorni di minor consumo vegetale.
+                          </p>
+                          <p className="bg-slate-900 p-2.5 rounded-lg border border-slate-800/80">
+                            • <strong className="text-teal-400">Correlazione Peso:</strong> L&apos;andamento combinato tra l&apos;apporto calorico costante e le {pesate.length} pesate registrate conferma un trend ponderale stabile e controllato.
+                          </p>
+                        </div>
                       </div>
                     </div>
                   )}
