@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react'
 import { Calendar, MessageSquare, Activity, BarChart2, Settings, Plus, Flame, ArrowLeft, ArrowRight, LogOut, CheckCircle2, UserCheck, Shield, FileText, Search, FolderOpen, Barcode, TrendingUp, CalendarDays } from 'lucide-react'
 import { createClient } from '@/app/utils/supabase/client'
 import { useRouter } from 'next/navigation'
+import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, Legend } from 'recharts'
 import ChatTab from '@/app/components/ChatTab'
 import ImpostazioniTab from '@/app/components/ImpostazioniTab'
 import OnboardingModal from '@/app/components/OnboardingModal'
@@ -418,84 +419,48 @@ export default function DiarioPage() {
               <ChatTab profilo={profilo} selectedDate={selectedDate} onDataChanged={loadUserData} />
             )}
 
-            {/* TAB PESO UNIFICATA CON DIAGRAMMA LINEARE / TREND DINAMICO */}
+            {/* TAB PESO CON RECHARTS INTERATTIVO AVANZATO */}
             {activeTab === 'peso' && (
               <div className="space-y-4">
-                <div className="bg-slate-900 p-5 rounded-2xl border border-slate-800 shadow-xl space-y-5">
+                <div className="bg-slate-900 p-5 rounded-2xl border border-slate-800 shadow-xl space-y-4">
                   <div>
                     <h2 className="font-bold text-base text-slate-100 flex items-center gap-2">
-                      <TrendingUp className="w-5 h-5 text-emerald-400" /> Andamento Pesi e Composizione Corporea
+                      <TrendingUp className="w-5 h-5 text-emerald-400" /> Trend Pondo-Corporeo Interattivo
                     </h2>
-                    <p className="text-xs text-slate-400 mt-0.5">Diagramma lineare e riepilogo dei dati salvati nel database.</p>
+                    <p className="text-xs text-slate-400 mt-0.5">Tocca o passa sopra i punti del grafico per scoprire i dettagli esatti.</p>
                   </div>
 
                   {pesate.length === 0 ? (
                     <p className="text-xs text-slate-500 italic py-6 text-center">Nessuna pesata registrata.</p>
                   ) : (
                     <>
-                      {/* 1. DIAGRAMMA LINEARE SVG ELEGANTE */}
-                      <div className="bg-slate-950 p-4 rounded-xl border border-slate-800 space-y-3">
-                        <div className="flex justify-between items-center text-[11px] text-slate-400 font-medium border-b border-slate-800 pb-2">
-                          <span>Diagramma Trend Ponderale</span>
+                      {/* GRAFICO INTERATTIVO RECHARTS */}
+                      <div className="bg-slate-950 p-4 rounded-xl border border-slate-800 space-y-2">
+                        <div className="flex justify-between items-center text-[11px] text-slate-400 font-medium pb-1">
+                          <span>📊 Peso (kg) & Massa Grassa (%)</span>
                           <span className="text-emerald-400 font-mono font-bold">Ultimo: {pesate[pesate.length - 1]?.peso_kg} kg</span>
                         </div>
 
-                        {/* Grafico Lineare SVG */}
-                        <div className="relative h-44 w-full pt-4 pb-2">
-                          {(() => {
-                            const pesi = pesate.map(p => Number(p.peso_kg) || 0)
-                            const maxW = Math.max(...pesi, 90)
-                            const minW = Math.min(...pesi, 70)
-                            const rangeW = maxW - minW || 1
-
-                            const width = 340
-                            const height = 130
-                            const points = pesate.map((p, i) => {
-                              const x = (i / (pesate.length - 1 || 1)) * width
-                              const y = height - ((Number(p.peso_kg) - minW) / rangeW) * height
-                              return `${x},${y}`
-                            }).join(' ')
-
-                            return (
-                              <div className="w-full h-full flex flex-col items-center">
-                                <svg viewBox={`0 0 ${width} ${height}`} className="w-full h-36 overflow-visible">
-                                  {/* Linee di griglia di fondo */}
-                                  <line x1="0" y1="0" x2={width} y2="0" stroke="#1e293b" strokeDasharray="4" />
-                                  <line x1="0" y1={height / 2} x2={width} y2={height / 2} stroke="#1e293b" strokeDasharray="4" />
-                                  <line x1="0" y1={height} x2={width} y2={height} stroke="#1e293b" strokeDasharray="4" />
-
-                                  {/* Linea del Trend */}
-                                  <polyline
-                                    fill="none"
-                                    stroke="#10b981"
-                                    strokeWidth="3"
-                                    strokeLinecap="round"
-                                    strokeLinejoin="round"
-                                    points={points}
-                                  />
-
-                                  {/* Punti interattivi */}
-                                  {pesate.map((p, i) => {
-                                    const x = (i / (pesate.length - 1 || 1)) * width
-                                    const y = height - ((Number(p.peso_kg) - minW) / rangeW) * height
-                                    return (
-                                      <g key={p.id}>
-                                        <circle cx={x} cy={y} r="4" fill="#34d399" stroke="#022c22" strokeWidth="2" />
-                                      </g>
-                                    )
-                                  })}
-                                </svg>
-                                <div className="w-full flex justify-between text-[10px] text-slate-500 pt-1 font-mono">
-                                  <span>{pesate[0]?.data}</span>
-                                  <span>{pesate[pesate.length - 1]?.data}</span>
-                                </div>
-                              </div>
-                            )
-                          })()}
+                        <div className="h-64 w-full pt-2">
+                          <ResponsiveContainer width="100%" height="100%">
+                            <LineChart data={pesate}>
+                              <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
+                              <XAxis dataKey="data" stroke="#64748b" textAnchor="end" tick={{ fontSize: 10 }} />
+                              <YAxis yAxisId="left" stroke="#34d399" domain={['dataMin - 2', 'dataMax + 2']} tick={{ fontSize: 10 }} />
+                              <YAxis yAxisId="right" orientation="right" stroke="#fbbf24" domain={[0, 40]} tick={{ fontSize: 10 }} />
+                              <Tooltip
+                                contentStyle={{ backgroundColor: '#0f172a', borderColor: '#334155', borderRadius: '12px', fontSize: '12px' }}
+                                labelStyle={{ color: '#f8fafc', fontWeight: 'bold' }}
+                              />
+                              <Legend wrapperStyle={{ fontSize: '11px', paddingTop: '8px' }} />
+                              <Line yAxisId="left" type="monotone" dataKey="peso_kg" name="Peso (kg)" stroke="#34d399" strokeWidth={3} dot={{ r: 4, fill: '#34d399' }} activeDot={{ r: 7 }} />
+                              <Line yAxisId="right" type="monotone" dataKey="massa_grassa_pct" name="Grasso (%)" stroke="#fbbf24" strokeWidth={2} dot={{ r: 3, fill: '#fbbf24' }} />
+                            </LineChart>
+                          </ResponsiveContainer>
                         </div>
                       </div>
 
-                      {/* 2. KPI RAPIDI */}
+                      {/* KPI CARD */}
                       <div className="grid grid-cols-2 gap-3">
                         <div className="bg-slate-950 p-3.5 rounded-xl border border-slate-800">
                           <p className="text-[11px] text-slate-400 font-medium">Peso Attuale</p>
@@ -511,10 +476,10 @@ export default function DiarioPage() {
                         </div>
                       </div>
 
-                      {/* 3. TABELLA DETTAGLIATA UNIFICATA */}
+                      {/* TABELLA DETTAGLIATA */}
                       <div className="space-y-2 pt-1">
                         <h3 className="text-xs font-bold text-slate-300">Storico Misurazioni Database</h3>
-                        <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
+                        <div className="space-y-2 max-h-48 overflow-y-auto pr-1">
                           {pesate.slice().reverse().map(p => (
                             <div key={p.id} className="bg-slate-950 p-3 rounded-xl border border-slate-800 flex justify-between items-center text-xs">
                               <div>
