@@ -4,7 +4,7 @@ import { useState, useEffect } from 'react'
 import { Calendar, MessageSquare, Activity, BarChart2, Settings, Plus, Flame, ArrowLeft, ArrowRight, LogOut, CheckCircle2, UserCheck, Shield, FileText, Search, FolderOpen, Barcode, TrendingUp, CalendarDays } from 'lucide-react'
 import { createClient } from '@/app/utils/supabase/client'
 import { useRouter } from 'next/navigation'
-import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, Legend } from 'recharts'
+import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from 'recharts'
 import ChatTab from '@/app/components/ChatTab'
 import ImpostazioniTab from '@/app/components/ImpostazioniTab'
 import OnboardingModal from '@/app/components/OnboardingModal'
@@ -419,43 +419,50 @@ export default function DiarioPage() {
               <ChatTab profilo={profilo} selectedDate={selectedDate} onDataChanged={loadUserData} />
             )}
 
-            {/* TAB PESO CON RECHARTS INTERATTIVO AVANZATO */}
+            {/* TAB PESO CON AREA CHART ESPANSA E OTTIMIZZATA PER MOBILE */}
             {activeTab === 'peso' && (
               <div className="space-y-4">
-                <div className="bg-slate-900 p-5 rounded-2xl border border-slate-800 shadow-xl space-y-4">
+                <div className="bg-slate-900 p-4 sm:p-5 rounded-2xl border border-slate-800 shadow-xl space-y-4">
                   <div>
                     <h2 className="font-bold text-base text-slate-100 flex items-center gap-2">
                       <TrendingUp className="w-5 h-5 text-emerald-400" /> Trend Pondo-Corporeo Interattivo
                     </h2>
-                    <p className="text-xs text-slate-400 mt-0.5">Tocca o passa sopra i punti del grafico per scoprire i dettagli esatti.</p>
+                    <p className="text-xs text-slate-400 mt-0.5">Tocca i punti sul grafico per leggere peso e grasso con precisione.</p>
                   </div>
 
                   {pesate.length === 0 ? (
                     <p className="text-xs text-slate-500 italic py-6 text-center">Nessuna pesata registrata.</p>
                   ) : (
                     <>
-                      {/* GRAFICO INTERATTIVO RECHARTS */}
-                      <div className="bg-slate-950 p-4 rounded-xl border border-slate-800 space-y-2">
+                      {/* GRAFICO AREA CHART ESPANSO (OTTIMIZZATO PER SCHERMI MOBILI) */}
+                      <div className="bg-slate-950 p-3 sm:p-4 rounded-xl border border-slate-800 space-y-2">
                         <div className="flex justify-between items-center text-[11px] text-slate-400 font-medium pb-1">
-                          <span>📊 Peso (kg) & Massa Grassa (%)</span>
+                          <span>📊 Peso (kg) • Area Trend</span>
                           <span className="text-emerald-400 font-mono font-bold">Ultimo: {pesate[pesate.length - 1]?.peso_kg} kg</span>
                         </div>
 
-                        <div className="h-64 w-full pt-2">
+                        <div className="h-72 w-full pt-3 pb-1">
                           <ResponsiveContainer width="100%" height="100%">
-                            <LineChart data={pesate}>
+                            <AreaChart data={pesate} margin={{ top: 10, right: 10, left: -25, bottom: 0 }}>
+                              <defs>
+                                <linearGradient id="colorPeso" x1="0" y1="0" x2="0" y2="1">
+                                  <stop offset="5%" stopColor="#34d399" stopOpacity={0.4}/>
+                                  <stop offset="95%" stopColor="#34d399" stopOpacity={0.0}/>
+                                </linearGradient>
+                              </defs>
                               <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
-                              <XAxis dataKey="data" stroke="#64748b" textAnchor="end" tick={{ fontSize: 10 }} />
-                              <YAxis yAxisId="left" stroke="#34d399" domain={['dataMin - 2', 'dataMax + 2']} tick={{ fontSize: 10 }} />
-                              <YAxis yAxisId="right" orientation="right" stroke="#fbbf24" domain={[0, 40]} tick={{ fontSize: 10 }} />
+                              <XAxis dataKey="data" stroke="#64748b" tick={{ fontSize: 9 }} />
+                              <YAxis stroke="#34d399" domain={['dataMin - 1', 'dataMax + 1']} tick={{ fontSize: 9 }} />
                               <Tooltip
-                                contentStyle={{ backgroundColor: '#0f172a', borderColor: '#334155', borderRadius: '12px', fontSize: '12px' }}
-                                labelStyle={{ color: '#f8fafc', fontWeight: 'bold' }}
+                                contentStyle={{ backgroundColor: '#0f172a', borderColor: '#334155', borderRadius: '12px', fontSize: '11px', color: '#f8fafc' }}
+                                labelStyle={{ color: '#34d399', fontWeight: 'bold', marginBottom: '4px' }}
+                                formatter={(value: any, name: any) => [
+                                  `${value} ${name === 'peso_kg' ? 'kg' : '%'}`,
+                                  name === 'peso_kg' ? 'Peso' : 'Massa Grassa'
+                                ]}
                               />
-                              <Legend wrapperStyle={{ fontSize: '11px', paddingTop: '8px' }} />
-                              <Line yAxisId="left" type="monotone" dataKey="peso_kg" name="Peso (kg)" stroke="#34d399" strokeWidth={3} dot={{ r: 4, fill: '#34d399' }} activeDot={{ r: 7 }} />
-                              <Line yAxisId="right" type="monotone" dataKey="massa_grassa_pct" name="Grasso (%)" stroke="#fbbf24" strokeWidth={2} dot={{ r: 3, fill: '#fbbf24' }} />
-                            </LineChart>
+                              <Area type="monotone" dataKey="peso_kg" name="peso_kg" stroke="#34d399" strokeWidth={3} fillOpacity={1} fill="url(#colorPeso)" dot={{ r: 4, fill: '#34d399' }} activeDot={{ r: 8 }} />
+                            </AreaChart>
                           </ResponsiveContainer>
                         </div>
                       </div>
