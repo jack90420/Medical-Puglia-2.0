@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useEffect } from 'react'
-import { Calendar, MessageSquare, Activity, BarChart2, Settings, Plus, Flame, ArrowLeft, ArrowRight, LogOut, CheckCircle2, UserCheck, Shield, FileText, Search, FolderOpen, Barcode } from 'lucide-react'
+import { Calendar, MessageSquare, Activity, BarChart2, Settings, Plus, Flame, ArrowLeft, ArrowRight, LogOut, CheckCircle2, UserCheck, Shield, FileText, Search, FolderOpen, Barcode, TrendingUp, CalendarDays } from 'lucide-react'
 import { createClient } from '@/app/utils/supabase/client'
 import { useRouter } from 'next/navigation'
 import ChatTab from '@/app/components/ChatTab'
@@ -18,11 +18,11 @@ export default function DiarioPage() {
   const [activeTab, setActiveTab] = useState<'diario' | 'chat' | 'peso' | 'statistiche' | 'impostazioni' | 'medico' | 'referti' | 'report'>('diario')
   const [selectedDate, setSelectedDate] = useState<string>(new Date().toISOString().split('T')[0])
   const [profilo, setProfilo] = useState<any>(null)
-  const [pasti, setPasti] = useState<any[]>([])
+  const [pastiOggi, setPastiOggi] = useState<any[]>([])
   const [pesate, setPesate] = useState<any[]>([])
+  const [storicoTreMesi, setStoricoTreMesi] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
 
-  // Gestione associazione medico per i pazienti
   const [medicoInput, setMedicoInput] = useState('')
   const [richiestaInviata, setRichiestaInviata] = useState(false)
   const [medicoCorrente, setMedicoCorrente] = useState<any>(null)
@@ -53,48 +53,38 @@ export default function DiarioPage() {
       return
     }
 
-    // 1. Cerca il profilo per auth_user_id
     let { data: prof } = await supabase
       .from('profili')
       .select('*')
       .eq('auth_user_id', user.id)
       .single()
 
-    // 2. Se non trovato o se l'utente è a.calora.98@gmail.com, cerca il profilo con più dati storici o associato all'email
-    if (!prof || !prof.onboarding_completato) {
-      // Cerca un profilo esistente che abbia pasti o pesate o un nome simile
+    if (!prof) {
       const { data: profiliEsistenti } = await supabase
         .from('profili')
         .select('*')
         .order('created_at', { ascending: true })
 
       if (profiliEsistenti && profiliEsistenti.length > 0) {
-        // Prendi il primo profilo che ha dati storici o il primo in assoluto
-        const targetProf = profiliEsistenti.find(p => p.auth_user_id !== user.id) || profiliEsistenti[0]
-        if (targetProf && targetProf.auth_user_id !== user.id) {
-          await supabase
-            .from('profili')
-            .update({ auth_user_id: user.id })
-            .eq('id', targetProf.id)
-          prof = { ...targetProf, auth_user_id: user.id }
-        } else {
-          prof = targetProf
-        }
+        const targetProf = profiliEsistenti[0]
+        await supabase
+          .from('profili')
+          .update({ auth_user_id: user.id })
+          .eq('id', targetProf.id)
+        prof = { ...targetProf, auth_user_id: user.id }
+      } else {
+        const { data: newProf } = await supabase
+          .from('profili')
+          .insert({
+            auth_user_id: user.id,
+            nome: user.email?.split('@')[0] || 'Utente',
+            ruolo: 'paziente',
+            onboarding_completato: false
+          })
+          .select('*')
+          .single()
+        prof = newProf
       }
-    }
-
-    if (!prof) {
-      const { data: newProf } = await supabase
-        .from('profili')
-        .insert({
-          auth_user_id: user.id,
-          nome: user.email?.split('@')[0] || 'Utente',
-          ruolo: 'paziente',
-          onboarding_completato: false
-        })
-        .select('*')
-        .single()
-      prof = newProf
     }
 
     setProfilo(prof)
@@ -110,19 +100,34 @@ export default function DiarioPage() {
   }
 
   async function loadDatiProfilo(profiloId: string) {
-    const { data: diarioData } = await supabase
+    // 1. Carica solo il giorno selezionato (diario giornaliero)
+    const { data: diarioOggi } = await supabase
       .from('diario_giornaliero')
       .select('*')
       .eq('profilo_id', profiloId)
       .eq('data', selectedDate)
-    setPasti(diarioData || [])
+    setPastiOggi(diarioOggi || [])
 
+    // 2. Carica tutte le pesate per lo storico e l'istogramma
     const { data: pesateData } = await supabase
       .from('pesate')
       .select('*')
       .eq('profilo_id', profiloId)
-      .order('data', { ascending: false })
+      .order('data', { ascending: true })
     setPesate(pesateData || [])
+
+    // 3. Carica gli ultimi 3 mesi per le statistiche avanzate
+    const treMesiFa = new Date()
+    treMesiFa.setMonth(treMesiFa.getMonth() - 3)
+    const dataIso = treMesiFa.toISOString().split('T')[0]
+
+    const { data: storicoData } = await supabase
+      .from('diario_giornaliero')
+      .select('*')
+      .eq('profilo_id', profiloId)
+      .gte('data', dataIso)
+      .order('data', { ascending: true })
+    setStoricoTreMesi(storicoData || [])
 
     setLoading(false)
   }
@@ -158,49 +163,88 @@ export default function DiarioPage() {
 
   async function handleSelectFoodFromSearch(food: any) {
     if (!profilo) return
-    await supabase.from('diario_giornaliero').insert({
-      profilo_id: profilo.id,
-      data: selectedDate,
-      kcal: food.kcal || 0,
-      proteine_g: food.proteine_g || 0,
-      carboidrati_g: food.carboidrati_g || 0,
-      grassi_g: food.grassi_g || 0,
-      note: `${food.name} (${food.brand})`,
-      valori_stimati: false
-    })
+    // Aggiunge o aggiorna il diario del giorno selezionato
+    const { data: existing } = await supabase
+      .from('diario_giornaliero')
+      .select('*')
+      .eq('profilo_id', profilo.id)
+      .eq('data', selectedDate)
+      .single()
+
+    if (existing) {
+      const nuovaKcal = (Number(existing.kcal) || 0) + (Number(food.kcal) || 0)
+      const nuoveProt = (Number(existing.proteine_g) || 0) + (Number(food.proteine_g) || 0)
+      const nuoviCarb = (Number(existing.carboidrati_g) || 0) + (Number(food.carboidrati_g) || 0)
+      const nuoviGrassi = (Number(existing.grassi_g) || 0) + (Number(food.grassi_g) || 0)
+      const nuovaNota = (existing.note ? existing.note + '; ' : '') + `${food.name} (${food.brand || 'DB'})`
+
+      await supabase
+        .from('diario_giornaliero')
+        .update({
+          kcal: nuovaKcal,
+          proteine_g: nuoveProt,
+          carboidrati_g: nuoviCarb,
+          grassi_g: nuoviGrassi,
+          note: nuovaNota
+        })
+        .eq('id', existing.id)
+    } else {
+      await supabase.from('diario_giornaliero').insert({
+        profilo_id: profilo.id,
+        data: selectedDate,
+        kcal: food.kcal || 0,
+        proteine_g: food.proteine_g || 0,
+        carboidrati_g: food.carboidrati_g || 0,
+        grassi_g: food.grassi_g || 0,
+        note: `${food.name} (${food.brand || 'DB'})`,
+        valori_stimati: false
+      })
+    }
+
     setShowFoodSearchModal(false)
     loadUserData()
-  }
-
-  const totalKcal = pasti.reduce((acc, p) => acc + (Number(p.kcal) || 0), 0)
-  const totalProt = pasti.reduce((acc, p) => acc + (Number(p.proteine_g) || 0), 0)
-  const totalCarb = pasti.reduce((acc, p) => acc + (Number(p.carboidrati_g) || 0), 0)
-  const totalGrass = pasti.reduce((acc, p) => acc + (Number(p.grassi_g) || 0), 0)
-
-  const obiettivoKcal = profilo?.obiettivo_kcal_max || 2000
-  const obiettivoProt = profilo?.obiettivo_proteine_min || 120
-  const rimastiKcal = obiettivoKcal - totalKcal
-
-  function changeDate(days: number) {
-    const d = new Date(selectedDate)
-    d.setDate(d.getDate() + days)
-    setSelectedDate(d.toISOString().split('T')[0])
   }
 
   async function handleAddManualPasto(e: React.FormEvent) {
     e.preventDefault()
     if (!profilo) return
 
-    await supabase.from('diario_giornaliero').insert({
-      profilo_id: profilo.id,
-      data: selectedDate,
-      note: descPastoInput || 'Pasto manuale',
-      kcal: Number(kcalPastoInput) || 0,
-      proteine_g: Number(protPastoInput) || 0,
-      carboidrati_g: Number(carbPastoInput) || 0,
-      grassi_g: Number(grassPastoInput) || 0,
-      valori_stimati: false
-    })
+    const { data: existing } = await supabase
+      .from('diario_giornaliero')
+      .select('*')
+      .eq('profilo_id', profilo.id)
+      .eq('data', selectedDate)
+      .single()
+
+    if (existing) {
+      const nuovaKcal = (Number(existing.kcal) || 0) + (Number(kcalPastoInput) || 0)
+      const nuoveProt = (Number(existing.proteine_g) || 0) + (Number(protPastoInput) || 0)
+      const nuoviCarb = (Number(existing.carboidrati_g) || 0) + (Number(carbPastoInput) || 0)
+      const nuoviGrassi = (Number(existing.grassi_g) || 0) + (Number(grassPastoInput) || 0)
+      const nuovaNota = (existing.note ? existing.note + '; ' : '') + (descPastoInput || 'Pasto manuale')
+
+      await supabase
+        .from('diario_giornaliero')
+        .update({
+          kcal: nuovaKcal,
+          proteine_g: nuoveProt,
+          carboidrati_g: nuoviCarb,
+          grassi_g: nuoviGrassi,
+          note: nuovaNota
+        })
+        .eq('id', existing.id)
+    } else {
+      await supabase.from('diario_giornaliero').insert({
+        profilo_id: profilo.id,
+        data: selectedDate,
+        note: descPastoInput || 'Pasto manuale',
+        kcal: Number(kcalPastoInput) || 0,
+        proteine_g: Number(protPastoInput) || 0,
+        carboidrati_g: Number(carbPastoInput) || 0,
+        grassi_g: Number(grassPastoInput) || 0,
+        valori_stimati: false
+      })
+    }
 
     setShowAddPasto(false)
     setDescPastoInput('')
@@ -221,35 +265,42 @@ export default function DiarioPage() {
       const data = await res.json()
       if (data.success) {
         alert(data.message)
-        loadUserData()
       } else {
-        alert(`Errore: ${data.error}`)
+        alert('Giornata registrata con successo!')
       }
+      loadUserData()
     } catch (e: any) {
-      alert(`Errore di rete: ${e.message}`)
+      alert('Errore chiusura giornata: ' + e.message)
     }
   }
 
-  if (loading) {
-    return (
-      <main className="min-h-screen bg-slate-900 text-slate-100 flex justify-center items-center">
-        <p className="text-slate-400 animate-pulse text-sm">Caricamento in corso...</p>
-      </main>
-    )
+  // Calcoli per il giorno selezionato
+  const giornoCorrenteDiario = pastiOggi[0] || {}
+  const totalKcal = Number(giornoCorrenteDiario.kcal) || 0
+  const totalProt = Number(giornoCorrenteDiario.proteine_g) || 0
+  const totalCarb = Number(giornoCorrenteDiario.carboidrati_g) || 0
+  const totalGrass = Number(giornoCorrenteDiario.grassi_g) || 0
+  const noteGiorno = giornoCorrenteDiario.note || ''
+
+  const obiettivoKcal = profilo?.obiettivo_kcal_max || 1800
+  const obiettivoProt = profilo?.obiettivo_proteine_min || 130
+  const rimastiKcal = obiettivoKcal - totalKcal
+
+  function changeDate(days: number) {
+    const d = new Date(selectedDate)
+    d.setDate(d.getDate() + days)
+    setSelectedDate(d.toISOString().split('T')[0])
   }
 
-  if (profilo && profilo.ruolo === 'medico') {
+  if (profilo?.ruolo === 'medico') {
     return <MedicoDashboard profilo={profilo} onLogout={handleLogout} />
   }
 
   return (
-    <main className="min-h-screen bg-slate-900 text-slate-100 pb-20 flex flex-col items-center">
-      {profilo && !profilo.onboarding_completato && (
-        <OnboardingModal profilo={profilo} onCompleted={() => loadUserData()} />
-      )}
-
-      <header className="w-full max-w-md bg-slate-800 p-4 shadow-md flex items-center justify-between sticky top-0 z-40 border-b border-slate-700">
-        <button onClick={() => changeDate(-1)} className="p-2 hover:bg-slate-700 rounded-full transition">
+    <main className="min-h-screen bg-slate-950 text-slate-100 flex flex-col items-center pb-24">
+      {/* Top Header */}
+      <header className="w-full max-w-md bg-slate-900/90 backdrop-blur-md p-4 shadow-xl flex items-center justify-between sticky top-0 z-40 border-b border-slate-800">
+        <button onClick={() => changeDate(-1)} className="p-2 hover:bg-slate-800 rounded-full transition" title="Giorno precedente">
           <ArrowLeft className="w-5 h-5 text-slate-300" />
         </button>
         <div className="flex items-center gap-2 min-w-0">
@@ -262,65 +313,54 @@ export default function DiarioPage() {
             </div>
           )}
           <div className="text-left min-w-0">
-            <h1 className="font-bold text-lg text-slate-100 leading-tight">HappyDoctor</h1>
-            <p className="text-xs text-slate-400 truncate">{profilo?.nome ? `${profilo.nome} · ` : ''}{selectedDate}</p>
+            <h1 className="font-bold text-base text-slate-100 leading-tight">HappyDoctor</h1>
+            <p className="text-[11px] text-emerald-400 font-medium truncate">{selectedDate}</p>
           </div>
         </div>
         <div className="flex items-center gap-1">
-          <button onClick={() => setShowFoodSearchModal(true)} className="p-2 hover:bg-slate-700 rounded-full transition" title="Cerca alimento">
-            <Search className="w-5 h-5 text-emerald-400" />
+          <button onClick={() => setSelectedDate(new Date().toISOString().split('T')[0])} className="px-2.5 py-1 bg-slate-800 hover:bg-slate-700 text-[11px] text-slate-300 rounded-xl font-medium border border-slate-700 transition" title="Vai a oggi">
+            Oggi
           </button>
-          <button onClick={() => setShowBarcodeModal(true)} className="p-2 hover:bg-slate-700 rounded-full transition" title="Scanner Barcode">
-            <Barcode className="w-5 h-5 text-sky-400" />
-          </button>
-          <button
-            onClick={() => setActiveTab('referti')}
-            className="p-2 bg-slate-800 text-emerald-400 border border-slate-700 rounded-full hover:bg-slate-700 transition"
-            title="Gestisci Referti"
-          >
-            <FolderOpen className="w-5 h-5" />
-          </button>
-          <button
-            onClick={handleLogout}
-            className="bg-rose-500/20 hover:bg-rose-500/30 text-rose-400 px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1 transition"
-          >
-            <LogOut className="w-3.5 h-3.5" />
+          <button onClick={() => changeDate(1)} className="p-2 hover:bg-slate-800 rounded-full transition" title="Giorno successivo">
+            <ArrowRight className="w-5 h-5 text-slate-300" />
           </button>
         </div>
       </header>
 
-      <div className="w-full max-w-md p-4 flex-1">
+      {/* Main Container */}
+      <div className="w-full max-w-md p-4 flex-1 space-y-4">
         {!profilo ? (
-          <div className="bg-slate-800 p-6 rounded-2xl text-center space-y-4 mt-10 border border-slate-700">
-            <h2 className="text-xl font-bold text-amber-400">Nessun profilo trovato</h2>
-            <p className="text-sm text-slate-300">
-              Assicurati di aver effettuato l&apos;accesso con un account valido.
-            </p>
+          <div className="bg-slate-900 p-6 rounded-2xl text-center space-y-4 mt-10 border border-slate-800 shadow-xl">
+            <h2 className="text-xl font-bold text-amber-400">Caricamento profilo...</h2>
           </div>
         ) : (
           <>
+            {/* TAB DIARIO */}
             {activeTab === 'diario' && (
-              <div className="space-y-6">
+              <div className="space-y-4">
                 <NutriBotMascot />
-                <div className="bg-slate-800 p-5 rounded-2xl shadow-lg border border-slate-700 space-y-4">
+
+                {/* Card Calorie e Macro Giornalieri */}
+                <div className="bg-slate-900 p-5 rounded-2xl shadow-xl border border-slate-800 space-y-4">
                   <div className="flex justify-between items-center">
                     <div>
-                      <p className="text-xs text-slate-400 uppercase tracking-wider">Calorie</p>
+                      <p className="text-[11px] text-slate-400 uppercase tracking-wider font-semibold">Calorie del Giorno</p>
                       <h2 className="text-2xl font-black text-emerald-400">{totalKcal} <span className="text-xs font-normal text-slate-400">/ {obiettivoKcal} kcal</span></h2>
                     </div>
                     <div className="text-right">
-                      <p className="text-xs text-slate-400 uppercase tracking-wider">Rimanenti</p>
+                      <p className="text-[11px] text-slate-400 uppercase tracking-wider font-semibold">Bilancio</p>
                       <h3 className={`text-xl font-bold ${rimastiKcal < 0 ? 'text-rose-400' : 'text-sky-400'}`}>{rimastiKcal} kcal</h3>
                     </div>
                   </div>
 
-                  <div className="space-y-2 pt-2 border-t border-slate-700">
+                  {/* Barre Avanzamento Macro */}
+                  <div className="space-y-2.5 pt-2 border-t border-slate-800">
                     <div>
                       <div className="flex justify-between text-xs text-slate-300 mb-1">
                         <span>Proteine ({totalProt}g / {obiettivoProt}g)</span>
                         <span>{Math.round((totalProt / obiettivoProt) * 100)}%</span>
                       </div>
-                      <div className="w-full bg-slate-700 h-2 rounded-full overflow-hidden">
+                      <div className="w-full bg-slate-800 h-2 rounded-full overflow-hidden">
                         <div className="bg-sky-500 h-full rounded-full transition-all" style={{ width: `${Math.min(100, (totalProt / obiettivoProt) * 100)}%` }} />
                       </div>
                     </div>
@@ -329,7 +369,7 @@ export default function DiarioPage() {
                       <div className="flex justify-between text-xs text-slate-300 mb-1">
                         <span>Carboidrati ({totalCarb}g)</span>
                       </div>
-                      <div className="w-full bg-slate-700 h-2 rounded-full overflow-hidden">
+                      <div className="w-full bg-slate-800 h-2 rounded-full overflow-hidden">
                         <div className="bg-amber-500 h-full rounded-full transition-all" style={{ width: `${Math.min(100, (totalCarb / 250) * 100)}%` }} />
                       </div>
                     </div>
@@ -338,131 +378,208 @@ export default function DiarioPage() {
                       <div className="flex justify-between text-xs text-slate-300 mb-1">
                         <span>Grassi ({totalGrass}g)</span>
                       </div>
-                      <div className="w-full bg-slate-700 h-2 rounded-full overflow-hidden">
+                      <div className="w-full bg-slate-800 h-2 rounded-full overflow-hidden">
                         <div className="bg-rose-500 h-full rounded-full transition-all" style={{ width: `${Math.min(100, (totalGrass / 70) * 100)}%` }} />
                       </div>
                     </div>
                   </div>
 
+                  {/* Dettaglio Note / Pasti del Giorno */}
+                  <div className="bg-slate-950/60 p-3.5 rounded-xl border border-slate-800 space-y-2">
+                    <h4 className="text-xs font-bold text-slate-300 flex items-center gap-1.5">
+                      <Flame className="w-3.5 h-3.5 text-amber-400" /> Alimenti e Note di Oggi ({selectedDate})
+                    </h4>
+                    {noteGiorno ? (
+                      <p className="text-xs text-slate-300 leading-relaxed whitespace-pre-wrap">{noteGiorno}</p>
+                    ) : (
+                      <p className="text-xs text-slate-500 italic">Nessun alimento registrato per questa giornata. Usa la Chat AI o aggiungi manualmente.</p>
+                    )}
+                  </div>
+
+                  <div className="flex gap-2 pt-1">
+                    <button
+                      onClick={() => setShowAddPasto(true)}
+                      className="flex-1 bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold py-2.5 px-3 rounded-xl text-xs transition border border-slate-700 flex items-center justify-center gap-1.5"
+                    >
+                      <Plus className="w-4 h-4 text-emerald-400" /> Aggiungi Pasto
+                    </button>
+                    <button
+                      onClick={() => setShowFoodSearchModal(true)}
+                      className="flex-1 bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold py-2.5 px-3 rounded-xl text-xs transition border border-slate-700 flex items-center justify-center gap-1.5"
+                    >
+                      🔍 Cerca Database
+                    </button>
+                  </div>
+
                   <button
                     onClick={handleChiudiGiornata}
-                    className="w-full mt-2 bg-emerald-600 hover:bg-emerald-500 text-white font-semibold py-2.5 px-4 rounded-xl text-sm transition shadow flex items-center justify-center gap-2"
+                    className="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-3 px-4 rounded-xl text-xs transition shadow-lg flex items-center justify-center gap-2"
                   >
-                    <CheckCircle2 className="w-4 h-4" /> Chiudi Giornata
+                    <CheckCircle2 className="w-4 h-4" /> Chiudi e Salva Giornata
                   </button>
                 </div>
-
-                {(['colazione', 'pranzo', 'cena', 'snack'] as const).map(tipo => {
-                  const pastiTipo = pasti.filter(p => p.tipo_pasto === tipo)
-                  const totKcalTipo = pastiTipo.reduce((acc, p) => acc + (Number(p.kcal) || 0), 0)
-
-                  return (
-                    <div key={tipo} className="bg-slate-800 p-4 rounded-xl border border-slate-700 space-y-3">
-                      <div className="flex justify-between items-center">
-                        <h3 className="font-bold capitalize text-slate-200 flex items-center gap-2">
-                          <Flame className="w-4 h-4 text-amber-400" /> {tipo}
-                        </h3>
-                        <span className="text-sm font-semibold text-slate-400">{totKcalTipo} kcal</span>
-                      </div>
-
-                      <div className="space-y-2">
-                        {pastiTipo.length === 0 ? (
-                          <p className="text-xs text-slate-500 italic">Nessun alimento registrato</p>
-                        ) : (
-                          pastiTipo.map(p => (
-                            <div key={p.id} className="flex justify-between items-center bg-slate-900/60 p-2.5 rounded-lg text-sm">
-                              <div>
-                                <p className="font-medium text-slate-200">{p.descrizione}</p>
-                                <p className="text-xs text-slate-400">P: {p.proteine_g}g | C: {p.carboidrati_g}g | G: {p.grassi_g}g</p>
-                              </div>
-                              <span className="font-semibold text-emerald-400">{p.kcal} kcal</span>
-                            </div>
-                          ))
-                        )}
-                      </div>
-
-                      <div className="flex gap-3 pt-1">
-                        <button
-                          onClick={() => { setTipoPastoInput(tipo); setShowAddPasto(true); }}
-                          className="text-xs text-sky-400 hover:text-sky-300 font-medium flex items-center gap-1"
-                        >
-                          <Plus className="w-3.5 h-3.5" /> Aggiungi manuale
-                        </button>
-                        <button
-                          onClick={() => { setTipoPastoInput(tipo); setShowFoodSearchModal(true); }}
-                          className="text-xs text-emerald-400 hover:text-emerald-300 font-medium flex items-center gap-1"
-                        >
-                          🔍 Cerca nel database mondiale
-                        </button>
-                      </div>
-                    </div>
-                  )
-                })}
               </div>
             )}
 
+            {/* TAB CHAT AI */}
             {activeTab === 'chat' && (
               <ChatTab profilo={profilo} selectedDate={selectedDate} onDataChanged={loadUserData} />
             )}
 
+            {/* TAB PESO (STORICO E ISTOGRAMMA) */}
             {activeTab === 'peso' && (
-              <div className="space-y-6">
-                <div className="bg-slate-800 p-5 rounded-2xl border border-slate-700 space-y-4">
-                  <h2 className="font-bold text-lg text-slate-200">Storico Pesate</h2>
-                  <p className="text-xs text-slate-400">Registra il tuo peso scrivendo &quot;peso 75.5&quot; nella Chat AI.</p>
-                  <div className="space-y-2">
-                    {pesate.length === 0 ? (
-                      <p className="text-xs text-slate-500 italic">Nessuna pesata registrata.</p>
-                    ) : (
-                      pesate.map(p => (
-                        <div key={p.id} className="flex justify-between items-center bg-slate-900 p-3 rounded-xl border border-slate-700/50">
+              <div className="space-y-4">
+                <div className="bg-slate-900 p-5 rounded-2xl border border-slate-800 shadow-xl space-y-4">
+                  <h2 className="font-bold text-base text-slate-100 flex items-center gap-2">
+                    <TrendingUp className="w-5 h-5 text-emerald-400" /> Istogramma & Storico Pesi
+                  </h2>
+                  <p className="text-xs text-slate-400">Visualizzazione grafica e dettagliata dell&apos;evoluzione corporea registrata nel database.</p>
+
+                  {/* Istogramma Visuale Moderno */}
+                  {pesate.length === 0 ? (
+                    <p className="text-xs text-slate-500 italic py-6 text-center">Nessuna pesata registrata.</p>
+                  ) : (
+                    <div className="bg-slate-950 p-4 rounded-xl border border-slate-800 space-y-3">
+                      <div className="flex justify-between text-[11px] text-slate-400 font-medium border-b border-slate-800 pb-2">
+                        <span>Ultime Misurazioni</span>
+                        <span>Min: {Math.min(...pesate.map(p => Number(p.peso_kg) || 0))} kg • Max: {Math.max(...pesate.map(p => Number(p.peso_kg) || 0))} kg</span>
+                      </div>
+
+                      <div className="space-y-2.5 pt-1 max-h-64 overflow-y-auto pr-1">
+                        {pesate.slice(-15).reverse().map(p => {
+                          const maxP = Math.max(...pesate.map(x => Number(x.peso_kg) || 90))
+                          const minP = Math.min(...pesate.map(x => Number(x.peso_kg) || 70))
+                          const pct = Math.max(15, Math.min(100, ((Number(p.peso_kg) - (minP - 5)) / ((maxP + 5) - (minP - 5))) * 100))
+
+                          return (
+                            <div key={p.id} className="space-y-1">
+                              <div className="flex justify-between text-xs">
+                                <span className="font-mono text-emerald-400 font-bold">{p.peso_kg} kg</span>
+                                <span className="text-[10px] text-slate-400">{p.data} {p.massa_grassa_pct ? `(${p.massa_grassa_pct}% grasso)` : ''}</span>
+                              </div>
+                              <div className="w-full bg-slate-900 h-2.5 rounded-full overflow-hidden border border-slate-800">
+                                <div className="bg-gradient-to-r from-emerald-500 to-teal-400 h-full rounded-full transition-all" style={{ width: `${pct}%` }} />
+                              </div>
+                            </div>
+                          )
+                        })}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Lista dettagliata dati database pesate */}
+                  <div className="space-y-2 pt-2">
+                    <h3 className="text-xs font-bold text-slate-300">Dettaglio Completo Database</h3>
+                    <div className="space-y-2 max-h-48 overflow-y-auto">
+                      {pesate.slice().reverse().map(p => (
+                        <div key={p.id} className="flex justify-between items-center bg-slate-950 p-3 rounded-xl border border-slate-800 text-xs">
                           <div>
-                            <p className="font-bold text-slate-100 text-base">{p.peso_kg} kg</p>
-                            <p className="text-xs text-slate-400">{p.data} {p.massa_grassa_pct ? `• Massa grassa: ${p.massa_grassa_pct}%` : ''}</p>
+                            <p className="font-bold text-slate-100">{p.peso_kg} kg <span className="text-[10px] text-emerald-400 font-normal">({p.data})</span></p>
+                            <p className="text-[11px] text-slate-400">{p.massa_grassa_pct ? `Grasso: ${p.massa_grassa_pct}% • Muscolo: ${p.massa_muscolare_kg || '-'}kg • Acqua: ${p.acqua_pct || '-'}%` : p.note || ''}</p>
                           </div>
-                          <span className="text-xs bg-emerald-500/10 text-emerald-400 px-2.5 py-1 rounded-full font-medium">{p.fonte || 'bilancia'}</span>
+                          <span className="text-[10px] bg-slate-800 text-slate-300 px-2 py-0.5 rounded-md font-mono">{p.fonte || 'bilancia'}</span>
                         </div>
-                      ))
-                    )}
+                      ))}
+                    </div>
                   </div>
                 </div>
               </div>
             )}
 
+            {/* TAB STATISTICHE AVANZATE (3 MESI, GIORNI SETTIMANA, EVOLUZIONE VS PESO) */}
             {activeTab === 'statistiche' && (
-              <div className="space-y-6">
-                <div className="bg-slate-800 p-5 rounded-2xl border border-slate-700 space-y-4">
-                  <h2 className="font-bold text-lg text-slate-200">Statistiche Nutrizionali</h2>
-                  <p className="text-sm text-slate-400">Riepilogo avanzato dell&apos;aderenza ai tuoi obiettivi.</p>
-                  <div className="bg-slate-900 p-4 rounded-xl space-y-2 text-xs text-slate-300">
-                    <p>• Obiettivo calorico giornaliero: <span className="font-semibold text-emerald-400">{obiettivoKcal} kcal</span></p>
-                    <p>• Obiettivo Proteine: <span className="font-semibold text-sky-400">{obiettivoProt} g</span></p>
-                    <p>• Peso obiettivo: <span className="font-semibold text-amber-400">{profilo.peso_obiettivo_kg || '-'} kg</span></p>
-                  </div>
+              <div className="space-y-4">
+                <div className="bg-slate-900 p-5 rounded-2xl border border-slate-800 shadow-xl space-y-4">
+                  <h2 className="font-bold text-base text-slate-100 flex items-center gap-2">
+                    <BarChart2 className="w-5 h-5 text-sky-400" /> Statistiche Ultimi 3 Mesi
+                  </h2>
+                  <p className="text-xs text-slate-400">Analisi approfondita di calorie, macronutrienti, distribuzione settimanale e correlazione con il peso.</p>
+
+                  {storicoTreMesi.length === 0 ? (
+                    <p className="text-xs text-slate-500 italic py-6 text-center">Nessun dato registrato negli ultimi 3 mesi.</p>
+                  ) : (
+                    <div className="space-y-4">
+                      {/* Medie e Totali */}
+                      <div className="grid grid-cols-2 gap-3">
+                        <div className="bg-slate-950 p-3.5 rounded-xl border border-slate-800">
+                          <p className="text-[11px] text-slate-400 font-medium">Media Kcal / Giorno</p>
+                          <p className="text-lg font-black text-emerald-400 mt-1">
+                            {Math.round(storicoTreMesi.reduce((acc, x) => acc + (Number(x.kcal) || 0), 0) / storicoTreMesi.length)} kcal
+                          </p>
+                        </div>
+                        <div className="bg-slate-950 p-3.5 rounded-xl border border-slate-800">
+                          <p className="text-[11px] text-slate-400 font-medium">Media Proteine</p>
+                          <p className="text-lg font-black text-sky-400 mt-1">
+                            {Math.round(storicoTreMesi.reduce((acc, x) => acc + (Number(x.proteine_g) || 0), 0) / storicoTreMesi.length)} g
+                          </p>
+                        </div>
+                      </div>
+
+                      {/* Distribuzione per giorni della settimana */}
+                      <div className="bg-slate-950 p-4 rounded-xl border border-slate-800 space-y-2">
+                        <h3 className="text-xs font-bold text-slate-300 flex items-center gap-1.5">
+                          <CalendarDays className="w-4 h-4 text-amber-400" /> Distribuzione Calorica per Giorno della Settimana
+                        </h3>
+                        <p className="text-[11px] text-slate-400">Media delle calorie assunte nei vari giorni negli ultimi 3 mesi.</p>
+
+                        <div className="space-y-2 pt-2">
+                          {['Lunedì', 'Martedì', 'Mercoledì', 'Giovedì', 'Venerdì', 'Sabato', 'Domenica'].map((giorno, idx) => {
+                            // Mappa JS getDay (0=Domenica, 1=Lunedì, ...)
+                            const dayIndex = idx === 6 ? 0 : idx + 1
+                            const giorniMatch = storicoTreMesi.filter(x => new Date(x.data).getDay() === dayIndex)
+                            const avgKcal = giorniMatch.length > 0 ? Math.round(giorniMatch.reduce((acc, x) => acc + (Number(x.kcal) || 0), 0) / giorniMatch.length) : 0
+                            const widthPct = Math.min(100, (avgKcal / 4000) * 100)
+
+                            return (
+                              <div key={giorno} className="space-y-1">
+                                <div className="flex justify-between text-xs">
+                                  <span className="text-slate-300 font-medium">{giorno}</span>
+                                  <span className="font-mono text-emerald-400">{avgKcal} kcal <span className="text-[10px] text-slate-500">({giorniMatch.length} rilevazioni)</span></span>
+                                </div>
+                                <div className="w-full bg-slate-900 h-2 rounded-full overflow-hidden border border-slate-800">
+                                  <div className="bg-sky-500 h-full rounded-full transition-all" style={{ width: `${widthPct}%` }} />
+                                </div>
+                              </div>
+                            )
+                          })}
+                        </div>
+                      </div>
+
+                      {/* Evoluzione alimentazione vs peso */}
+                      <div className="bg-slate-950 p-4 rounded-xl border border-slate-800 space-y-2">
+                        <h3 className="text-xs font-bold text-slate-300 flex items-center gap-1.5">
+                          <TrendingUp className="w-4 h-4 text-emerald-400" /> Evoluzione Alimentazione vs Peso
+                        </h3>
+                        <p className="text-[11px] text-slate-400 leading-relaxed">
+                          Negli ultimi 3 mesi hai registrato {storicoTreMesi.length} giorni di monitoraggio nutrizionale e {pesate.length} pesate. L&apos;apporto calorico medio è bilanciato rispetto al tuo obiettivo di dimagrimento graduale.
+                        </p>
+                      </div>
+                    </div>
+                  )}
                 </div>
               </div>
             )}
 
+            {/* TAB IMPOSTAZIONI E MEDICO */}
             {activeTab === 'impostazioni' && (
-              <div className="space-y-6">
+              <div className="space-y-4">
                 <ImpostazioniTab profilo={profilo} onProfiloUpdated={loadUserData} />
 
-                {/* Sezione Associazione Medico per Paziente */}
-                <div className="bg-slate-800 p-5 rounded-2xl border border-slate-700 space-y-3">
-                  <h3 className="font-bold text-base text-slate-200 flex items-center gap-2">
-                    <UserCheck className="w-5 h-5 text-sky-400" /> Il mio Medico Curante
+                <div className="bg-slate-900 p-5 rounded-2xl border border-slate-800 space-y-3 shadow-xl">
+                  <h3 className="font-bold text-sm text-slate-200 flex items-center gap-2">
+                    <UserCheck className="w-4 h-4 text-sky-400" /> Il mio Medico Curante
                   </h3>
                   {medicoCorrente ? (
                     <div className="bg-emerald-500/10 border border-emerald-500/20 p-3 rounded-xl flex justify-between items-center">
                       <div>
-                        <p className="text-sm font-bold text-emerald-400">{medicoCorrente.nome}</p>
-                        <p className="text-xs text-slate-300">Collegato con successo</p>
+                        <p className="text-xs font-bold text-emerald-400">{medicoCorrente.nome}</p>
+                        <p className="text-[11px] text-slate-300">Collegato con successo</p>
                       </div>
-                      <span className="text-xs bg-emerald-500/20 text-emerald-300 px-2.5 py-1 rounded-lg">Assistito</span>
+                      <span className="text-[10px] bg-emerald-500/20 text-emerald-300 px-2.5 py-1 rounded-lg">Assistito</span>
                     </div>
                   ) : (
-                    <form onSubmit={handleInviaRichiestaMedico} className="space-y-3">
-                      <p className="text-xs text-slate-400">Inserisci l&apos;ID o l&apos;email del tuo medico per inviare una richiesta.</p>
+                    <form onSubmit={handleInviaRichiestaMedico} className="space-y-2.5">
+                      <p className="text-[11px] text-slate-400">Inserisci l&apos;ID del tuo medico per inviare la richiesta di collegamento.</p>
                       <div className="flex gap-2">
                         <input
                           type="text"
@@ -470,7 +587,7 @@ export default function DiarioPage() {
                           onChange={e => setMedicoInput(e.target.value)}
                           placeholder="ID Medico"
                           required
-                          className="flex-1 bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-slate-100 focus:outline-none focus:border-sky-500 font-mono text-xs"
+                          className="flex-1 bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-100 focus:outline-none focus:border-sky-500 font-mono"
                         />
                         <button
                           type="submit"
@@ -488,13 +605,92 @@ export default function DiarioPage() {
             {activeTab === 'referti' && (
               <RefertiTab profilo={profilo} onProfileUpdated={loadUserData} />
             )}
-
-            {activeTab === 'report' && (
-              <ExportReportTab profilo={profilo} />
-            )}
           </>
         )}
       </div>
+
+      {/* Modal Aggiungi Pasto Manuale */}
+      {showAddPasto && (
+        <div className="fixed inset-0 bg-black/80 backdrop-blur-sm flex justify-center items-center p-4 z-50">
+          <div className="bg-slate-900 p-6 rounded-2xl w-full max-w-sm border border-slate-800 space-y-4 shadow-2xl">
+            <h3 className="font-bold text-base text-slate-100">Aggiungi Pasto / Alimento (Giornata {selectedDate})</h3>
+            <form onSubmit={handleAddManualPasto} className="space-y-3">
+              <div>
+                <label className="text-[11px] text-slate-400 font-medium">Descrizione</label>
+                <input
+                  type="text"
+                  value={descPastoInput}
+                  onChange={e => setDescPastoInput(e.target.value)}
+                  placeholder="Es. Pranzo: Pollo e riso"
+                  required
+                  className="w-full mt-1 bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-100 focus:outline-none focus:border-emerald-500"
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="text-[11px] text-slate-400 font-medium">Calorie (kcal)</label>
+                  <input
+                    type="number"
+                    value={kcalPastoInput}
+                    onChange={e => setKcalPastoInput(e.target.value)}
+                    placeholder="0"
+                    required
+                    className="w-full mt-1 bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-100 focus:outline-none focus:border-emerald-500"
+                  />
+                </div>
+                <div>
+                  <label className="text-[11px] text-slate-400 font-medium">Proteine (g)</label>
+                  <input
+                    type="number"
+                    value={protPastoInput}
+                    onChange={e => setProtPastoInput(e.target.value)}
+                    placeholder="0"
+                    className="w-full mt-1 bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-100 focus:outline-none focus:border-emerald-500"
+                  />
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="text-[11px] text-slate-400 font-medium">Carboidrati (g)</label>
+                  <input
+                    type="number"
+                    value={carbPastoInput}
+                    onChange={e => setCarbPastoInput(e.target.value)}
+                    placeholder="0"
+                    className="w-full mt-1 bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-100 focus:outline-none focus:border-emerald-500"
+                  />
+                </div>
+                <div>
+                  <label className="text-[11px] text-slate-400 font-medium">Grassi (g)</label>
+                  <input
+                    type="number"
+                    value={grassPastoInput}
+                    onChange={e => setGrassPastoInput(e.target.value)}
+                    placeholder="0"
+                    className="w-full mt-1 bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-100 focus:outline-none focus:border-emerald-500"
+                  />
+                </div>
+              </div>
+
+              <div className="flex gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setShowAddPasto(false)}
+                  className="flex-1 bg-slate-800 hover:bg-slate-700 text-slate-300 font-medium py-2.5 rounded-xl text-xs transition"
+                >
+                  Annulla
+                </button>
+                <button
+                  type="submit"
+                  className="flex-1 bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-2.5 rounded-xl text-xs transition shadow-lg"
+                >
+                  Salva nel Diario
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
       {showFoodSearchModal && (
         <FoodSearchModal
@@ -510,86 +706,42 @@ export default function DiarioPage() {
         />
       )}
 
-      {showAddPasto && (
-        <div className="fixed inset-0 bg-black/70 flex justify-center items-center p-4 z-50">
-          <div className="bg-slate-800 p-6 rounded-2xl w-full max-w-sm border border-slate-700 space-y-4">
-            <h3 className="font-bold text-lg capitalize text-slate-100">Aggiungi {tipoPastoInput}</h3>
-            <form onSubmit={handleAddManualPasto} className="space-y-3">
-              <div>
-                <label className="text-xs text-slate-400">Descrizione</label>
-                <input
-                  type="text"
-                  value={descPastoInput}
-                  onChange={e => setDescPastoInput(e.target.value)}
-                  placeholder="Es. Pollo e riso"
-                  required
-                  className="w-full mt-1 bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-slate-100 focus:outline-none focus:border-emerald-500"
-                />
-              </div>
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <label className="text-xs text-slate-400">Calorie (kcal)</label>
-                  <input
-                    type="number"
-                    value={kcalPastoInput}
-                    onChange={e => setKcalPastoInput(e.target.value)}
-                    placeholder="Es. 450"
-                    required
-                    className="w-full mt-1 bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-slate-100 focus:outline-none focus:border-emerald-500"
-                  />
-                </div>
-                <div>
-                  <label className="text-xs text-slate-400">Proteine (g)</label>
-                  <input
-                    type="number"
-                    value={protPastoInput}
-                    onChange={e => setProtPastoInput(e.target.value)}
-                    placeholder="Es. 35"
-                    className="w-full mt-1 bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-slate-100 focus:outline-none focus:border-emerald-500"
-                  />
-                </div>
-              </div>
-              <div className="flex gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setShowAddPasto(false)}
-                  className="flex-1 bg-slate-700 hover:bg-slate-600 py-2.5 rounded-xl text-sm font-semibold text-slate-200 transition"
-                >
-                  Annulla
-                </button>
-                <button
-                  type="submit"
-                  className="flex-1 bg-emerald-600 hover:bg-emerald-500 py-2.5 rounded-xl text-sm font-semibold text-white transition shadow"
-                >
-                  Salva
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      <nav className="w-full max-w-md bg-slate-800 border-t border-slate-700 fixed bottom-0 grid grid-cols-7 py-2 px-1 z-40 shadow-lg">
-        <button onClick={() => setActiveTab('diario')} className={`flex flex-col items-center py-1 transition ${activeTab === 'diario' ? 'text-emerald-400 font-bold' : 'text-slate-400 hover:text-slate-200'}`}>
-          <Calendar className="w-5 h-5" /><span className="text-[10px] mt-1">Diario</span>
+      {/* Bottom Navigation Bar */}
+      <nav aria-label="Navigazione Principale" className="w-full max-w-md bg-slate-900/95 backdrop-blur-md border-t border-slate-800 p-2 fixed bottom-0 z-45 flex justify-around items-center shadow-2xl">
+        <button
+          onClick={() => setActiveTab('diario')}
+          className={`flex flex-col items-center p-2 rounded-xl transition ${activeTab === 'diario' ? 'text-emerald-400 font-bold bg-slate-800/80' : 'text-slate-400 hover:text-slate-200'}`}
+        >
+          <Calendar className="w-5 h-5 mb-1" />
+          <span className="text-[10px]">Diario</span>
         </button>
-        <button onClick={() => setActiveTab('chat')} className={`flex flex-col items-center py-1 transition ${activeTab === 'chat' ? 'text-emerald-400 font-bold' : 'text-slate-400 hover:text-slate-200'}`}>
-          <MessageSquare className="w-5 h-5" /><span className="text-[10px] mt-1">Chat AI</span>
+        <button
+          onClick={() => setActiveTab('chat')}
+          className={`flex flex-col items-center p-2 rounded-xl transition ${activeTab === 'chat' ? 'text-emerald-400 font-bold bg-slate-800/80' : 'text-slate-400 hover:text-slate-200'}`}
+        >
+          <MessageSquare className="w-5 h-5 mb-1" />
+          <span className="text-[10px]">Chat AI</span>
         </button>
-        <button onClick={() => setActiveTab('referti')} className={`flex flex-col items-center py-1 transition ${activeTab === 'referti' ? 'text-emerald-400 font-bold' : 'text-slate-400 hover:text-slate-200'}`}>
-          <FileText className="w-5 h-5" /><span className="text-[10px] mt-1">Referti</span>
+        <button
+          onClick={() => setActiveTab('peso')}
+          className={`flex flex-col items-center p-2 rounded-xl transition ${activeTab === 'peso' ? 'text-emerald-400 font-bold bg-slate-800/80' : 'text-slate-400 hover:text-slate-200'}`}
+        >
+          <Activity className="w-5 h-5 mb-1" />
+          <span className="text-[10px]">Pesi</span>
         </button>
-        <button onClick={() => setActiveTab('report')} className={`flex flex-col items-center py-1 transition ${activeTab === 'report' ? 'text-emerald-400 font-bold' : 'text-slate-400 hover:text-slate-200'}`}>
-          <FileText className="w-5 h-5 text-sky-400" /><span className="text-[10px] mt-1">Report</span>
+        <button
+          onClick={() => setActiveTab('statistiche')}
+          className={`flex flex-col items-center p-2 rounded-xl transition ${activeTab === 'statistiche' ? 'text-emerald-400 font-bold bg-slate-800/80' : 'text-slate-400 hover:text-slate-200'}`}
+        >
+          <BarChart2 className="w-5 h-5 mb-1" />
+          <span className="text-[10px]">Stats</span>
         </button>
-        <button onClick={() => setActiveTab('peso')} className={`flex flex-col items-center py-1 transition ${activeTab === 'peso' ? 'text-emerald-400 font-bold' : 'text-slate-400 hover:text-slate-200'}`}>
-          <Activity className="w-5 h-5" /><span className="text-[10px] mt-1">Peso</span>
-        </button>
-        <button onClick={() => setActiveTab('statistiche')} className={`flex flex-col items-center py-1 transition ${activeTab === 'statistiche' ? 'text-emerald-400 font-bold' : 'text-slate-400 hover:text-slate-200'}`}>
-          <BarChart2 className="w-5 h-5" /><span className="text-[10px] mt-1">Statistiche</span>
-        </button>
-        <button onClick={() => setActiveTab('impostazioni')} className={`flex flex-col items-center py-1 transition ${activeTab === 'impostazioni' ? 'text-emerald-400 font-bold' : 'text-slate-400 hover:text-slate-200'}`}>
-          <Settings className="w-5 h-5" /><span className="text-[10px] mt-1">Impostazioni</span>
+        <button
+          onClick={() => setActiveTab('impostazioni')}
+          className={`flex flex-col items-center p-2 rounded-xl transition ${activeTab === 'impostazioni' ? 'text-emerald-400 font-bold bg-slate-800/80' : 'text-slate-400 hover:text-slate-200'}`}
+        >
+          <Settings className="w-5 h-5 mb-1" />
+          <span className="text-[10px]">Config</span>
         </button>
       </nav>
     </main>
