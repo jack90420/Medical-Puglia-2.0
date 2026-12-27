@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useEffect } from 'react'
-import { Calendar, MessageSquare, Activity, BarChart2, Settings, Plus, Flame, ArrowLeft, ArrowRight, LogOut, CheckCircle2, UserCheck, Shield, FileText, Search, FolderOpen, Barcode, TrendingUp, CalendarDays, SlidersHorizontal } from 'lucide-react'
+import { Calendar, MessageSquare, Activity, BarChart2, Settings, Plus, Flame, ArrowLeft, ArrowRight, LogOut, CheckCircle2, UserCheck, Shield, FileText, Search, FolderOpen, Barcode, TrendingUp, CalendarDays } from 'lucide-react'
 import { createClient } from '@/app/utils/supabase/client'
 import { useRouter } from 'next/navigation'
 import ChatTab from '@/app/components/ChatTab'
@@ -22,9 +22,6 @@ export default function DiarioPage() {
   const [pesate, setPesate] = useState<any[]>([])
   const [storicoTreMesi, setStoricoTreMesi] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
-
-  // Menu interattivo per la tab Pesi
-  const [pesoViewMode, setPesoViewMode] = useState<'istogramma' | 'trend' | 'tabella'>('istogramma')
 
   const [medicoInput, setMedicoInput] = useState('')
   const [richiestaInviata, setRichiestaInviata] = useState(false)
@@ -421,135 +418,116 @@ export default function DiarioPage() {
               <ChatTab profilo={profilo} selectedDate={selectedDate} onDataChanged={loadUserData} />
             )}
 
-            {/* TAB PESO CON MENU INTERATTIVO PER LE IPOTESI */}
+            {/* TAB PESO UNIFICATA CON DIAGRAMMA LINEARE / TREND DINAMICO */}
             {activeTab === 'peso' && (
               <div className="space-y-4">
-                <div className="bg-slate-900 p-5 rounded-2xl border border-slate-800 shadow-xl space-y-4">
-                  <div className="flex justify-between items-center">
-                    <div>
-                      <h2 className="font-bold text-base text-slate-100 flex items-center gap-2">
-                        <TrendingUp className="w-5 h-5 text-emerald-400" /> Storico Pesi & Composizione
-                      </h2>
-                      <p className="text-xs text-slate-400 mt-0.5">Scegli come visualizzare i tuoi dati dal database.</p>
-                    </div>
-                  </div>
-
-                  {/* MENU INTERATTIVO DI VISUALIZZAZIONE PESI */}
-                  <div className="grid grid-cols-3 gap-1.5 bg-slate-950 p-1.5 rounded-xl border border-slate-800">
-                    <button
-                      type="button"
-                      onClick={() => setPesoViewMode('istogramma')}
-                      className={`py-2 rounded-lg text-xs font-bold transition ${pesoViewMode === 'istogramma' ? 'bg-emerald-600 text-white shadow' : 'text-slate-400 hover:text-slate-200'}`}
-                    >
-                      📊 Istogramma
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setPesoViewMode('trend')}
-                      className={`py-2 rounded-lg text-xs font-bold transition ${pesoViewMode === 'trend' ? 'bg-sky-600 text-white shadow' : 'text-slate-400 hover:text-slate-200'}`}
-                    >
-                      📈 Trend Line
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setPesoViewMode('tabella')}
-                      className={`py-2 rounded-lg text-xs font-bold transition ${pesoViewMode === 'tabella' ? 'bg-amber-600 text-white shadow' : 'text-slate-400 hover:text-slate-200'}`}
-                    >
-                      📋 Tabella Dati
-                    </button>
+                <div className="bg-slate-900 p-5 rounded-2xl border border-slate-800 shadow-xl space-y-5">
+                  <div>
+                    <h2 className="font-bold text-base text-slate-100 flex items-center gap-2">
+                      <TrendingUp className="w-5 h-5 text-emerald-400" /> Andamento Pesi e Composizione Corporea
+                    </h2>
+                    <p className="text-xs text-slate-400 mt-0.5">Diagramma lineare e riepilogo dei dati salvati nel database.</p>
                   </div>
 
                   {pesate.length === 0 ? (
                     <p className="text-xs text-slate-500 italic py-6 text-center">Nessuna pesata registrata.</p>
                   ) : (
                     <>
-                      {/* VISTA 1: ISTOGRAMMA MODERNO */}
-                      {pesoViewMode === 'istogramma' && (
-                        <div className="bg-slate-950 p-4 rounded-xl border border-slate-800 space-y-3">
-                          <div className="flex justify-between text-[11px] text-slate-400 font-medium border-b border-slate-800 pb-2">
-                            <span>Confronto Bar Chart</span>
-                            <span>Ultimo: {pesate[pesate.length - 1]?.peso_kg} kg</span>
-                          </div>
-                          <div className="space-y-2.5 max-h-64 overflow-y-auto pr-1">
-                            {pesate.slice(-15).reverse().map(p => {
-                              const maxP = Math.max(...pesate.map(x => Number(x.peso_kg) || 90))
-                              const minP = Math.min(...pesate.map(x => Number(x.peso_kg) || 70))
-                              const pct = Math.max(15, Math.min(100, ((Number(p.peso_kg) - (minP - 5)) / ((maxP + 5) - (minP - 5))) * 100))
+                      {/* 1. DIAGRAMMA LINEARE SVG ELEGANTE */}
+                      <div className="bg-slate-950 p-4 rounded-xl border border-slate-800 space-y-3">
+                        <div className="flex justify-between items-center text-[11px] text-slate-400 font-medium border-b border-slate-800 pb-2">
+                          <span>Diagramma Trend Ponderale</span>
+                          <span className="text-emerald-400 font-mono font-bold">Ultimo: {pesate[pesate.length - 1]?.peso_kg} kg</span>
+                        </div>
 
-                              return (
-                                <div key={p.id} className="space-y-1">
-                                  <div className="flex justify-between text-xs">
-                                    <span className="font-mono text-emerald-400 font-bold">{p.peso_kg} kg</span>
-                                    <span className="text-[10px] text-slate-400">{p.data} {p.massa_grassa_pct ? `• Grasso: ${p.massa_grassa_pct}%` : ''}</span>
-                                  </div>
-                                  <div className="w-full bg-slate-900 h-2.5 rounded-full overflow-hidden border border-slate-800">
-                                    <div className="bg-gradient-to-r from-emerald-500 to-teal-400 h-full rounded-full transition-all" style={{ width: `${pct}%` }} />
-                                  </div>
+                        {/* Grafico Lineare SVG */}
+                        <div className="relative h-44 w-full pt-4 pb-2">
+                          {(() => {
+                            const pesi = pesate.map(p => Number(p.peso_kg) || 0)
+                            const maxW = Math.max(...pesi, 90)
+                            const minW = Math.min(...pesi, 70)
+                            const rangeW = maxW - minW || 1
+
+                            const width = 340
+                            const height = 130
+                            const points = pesate.map((p, i) => {
+                              const x = (i / (pesate.length - 1 || 1)) * width
+                              const y = height - ((Number(p.peso_kg) - minW) / rangeW) * height
+                              return `${x},${y}`
+                            }).join(' ')
+
+                            return (
+                              <div className="w-full h-full flex flex-col items-center">
+                                <svg viewBox={`0 0 ${width} ${height}`} className="w-full h-36 overflow-visible">
+                                  {/* Linee di griglia di fondo */}
+                                  <line x1="0" y1="0" x2={width} y2="0" stroke="#1e293b" strokeDasharray="4" />
+                                  <line x1="0" y1={height / 2} x2={width} y2={height / 2} stroke="#1e293b" strokeDasharray="4" />
+                                  <line x1="0" y1={height} x2={width} y2={height} stroke="#1e293b" strokeDasharray="4" />
+
+                                  {/* Linea del Trend */}
+                                  <polyline
+                                    fill="none"
+                                    stroke="#10b981"
+                                    strokeWidth="3"
+                                    strokeLinecap="round"
+                                    strokeLinejoin="round"
+                                    points={points}
+                                  />
+
+                                  {/* Punti interattivi */}
+                                  {pesate.map((p, i) => {
+                                    const x = (i / (pesate.length - 1 || 1)) * width
+                                    const y = height - ((Number(p.peso_kg) - minW) / rangeW) * height
+                                    return (
+                                      <g key={p.id}>
+                                        <circle cx={x} cy={y} r="4" fill="#34d399" stroke="#022c22" strokeWidth="2" />
+                                      </g>
+                                    )
+                                  })}
+                                </svg>
+                                <div className="w-full flex justify-between text-[10px] text-slate-500 pt-1 font-mono">
+                                  <span>{pesate[0]?.data}</span>
+                                  <span>{pesate[pesate.length - 1]?.data}</span>
                                 </div>
-                              )
-                            })}
-                          </div>
+                              </div>
+                            )
+                          })()}
                         </div>
-                      )}
+                      </div>
 
-                      {/* VISTA 2: TREND / KPI CARD */}
-                      {pesoViewMode === 'trend' && (
-                        <div className="space-y-3">
-                          <div className="grid grid-cols-2 gap-3">
-                            <div className="bg-slate-950 p-4 rounded-xl border border-slate-800">
-                              <p className="text-[11px] text-slate-400 font-medium">Ultimo Peso Registrato</p>
-                              <p className="text-xl font-black text-emerald-400 mt-1">
-                                {pesate[pesate.length - 1]?.peso_kg} kg
-                              </p>
-                              <p className="text-[10px] text-slate-500 mt-0.5">{pesate[pesate.length - 1]?.data}</p>
-                            </div>
-                            <div className="bg-slate-950 p-4 rounded-xl border border-slate-800">
-                              <p className="text-[11px] text-slate-400 font-medium">Peso Iniziale</p>
-                              <p className="text-xl font-black text-sky-400 mt-1">
-                                {pesate[0]?.peso_kg} kg
-                              </p>
-                              <p className="text-[10px] text-slate-500 mt-0.5">Variazione: {Math.round(((pesate[pesate.length - 1]?.peso_kg || 0) - (pesate[0]?.peso_kg || 0)) * 10) / 10} kg</p>
-                            </div>
-                          </div>
-
-                          <div className="bg-slate-950 p-4 rounded-xl border border-slate-800 space-y-2">
-                            <h3 className="text-xs font-bold text-slate-300">Composizione Corporea Recente</h3>
-                            <div className="grid grid-cols-3 gap-2 text-center pt-1">
-                              <div className="bg-slate-900 p-2.5 rounded-lg border border-slate-800">
-                                <p className="text-[10px] text-slate-400">Massa Grassa</p>
-                                <p className="text-sm font-bold text-amber-400 mt-0.5">{pesate[pesate.length - 1]?.massa_grassa_pct || '-'}%</p>
-                              </div>
-                              <div className="bg-slate-900 p-2.5 rounded-lg border border-slate-800">
-                                <p className="text-[10px] text-slate-400">Massa Muscolare</p>
-                                <p className="text-sm font-bold text-sky-400 mt-0.5">{pesate[pesate.length - 1]?.massa_muscolare_kg || '-'} kg</p>
-                              </div>
-                              <div className="bg-slate-900 p-2.5 rounded-lg border border-slate-800">
-                                <p className="text-[10px] text-slate-400">Acqua Corporea</p>
-                                <p className="text-sm font-bold text-teal-400 mt-0.5">{pesate[pesate.length - 1]?.acqua_pct || '-'}%</p>
-                              </div>
-                            </div>
-                          </div>
+                      {/* 2. KPI RAPIDI */}
+                      <div className="grid grid-cols-2 gap-3">
+                        <div className="bg-slate-950 p-3.5 rounded-xl border border-slate-800">
+                          <p className="text-[11px] text-slate-400 font-medium">Peso Attuale</p>
+                          <p className="text-lg font-black text-emerald-400 mt-0.5">{pesate[pesate.length - 1]?.peso_kg} kg</p>
+                          <p className="text-[10px] text-slate-500">{pesate[pesate.length - 1]?.data}</p>
                         </div>
-                      )}
-
-                      {/* VISTA 3: TABELLA DETTAGLIATA DATABASE */}
-                      {pesoViewMode === 'tabella' && (
-                        <div className="space-y-2">
-                          <div className="space-y-2 max-h-72 overflow-y-auto">
-                            {pesate.slice().reverse().map(p => (
-                              <div key={p.id} className="bg-slate-950 p-3 rounded-xl border border-slate-800 flex justify-between items-center text-xs">
-                                <div>
-                                  <p className="font-bold text-slate-100">{p.peso_kg} kg <span className="text-[10px] text-emerald-400 font-normal">({p.data})</span></p>
-                                  <p className="text-[11px] text-slate-400">
-                                    {p.massa_grassa_pct ? `Grasso: ${p.massa_grassa_pct}% • Muscolo: ${p.massa_muscolare_kg || '-'}kg` : p.note || 'Nessuna nota'}
-                                  </p>
-                                </div>
-                                <span className="text-[10px] bg-slate-800 text-slate-300 px-2 py-0.5 rounded-md font-mono">{p.fonte || 'bilancia'}</span>
-                              </div>
-                            ))}
-                          </div>
+                        <div className="bg-slate-950 p-3.5 rounded-xl border border-slate-800">
+                          <p className="text-[11px] text-slate-400 font-medium">Variazione Totale</p>
+                          <p className="text-lg font-black text-sky-400 mt-0.5">
+                            {Math.round(((pesate[pesate.length - 1]?.peso_kg || 0) - (pesate[0]?.peso_kg || 0)) * 10) / 10} kg
+                          </p>
+                          <p className="text-[10px] text-slate-500">Da {pesate[0]?.peso_kg} kg iniziali</p>
                         </div>
-                      )}
+                      </div>
+
+                      {/* 3. TABELLA DETTAGLIATA UNIFICATA */}
+                      <div className="space-y-2 pt-1">
+                        <h3 className="text-xs font-bold text-slate-300">Storico Misurazioni Database</h3>
+                        <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
+                          {pesate.slice().reverse().map(p => (
+                            <div key={p.id} className="bg-slate-950 p-3 rounded-xl border border-slate-800 flex justify-between items-center text-xs">
+                              <div>
+                                <p className="font-bold text-slate-100">{p.peso_kg} kg <span className="text-[10px] text-emerald-400 font-normal">({p.data})</span></p>
+                                <p className="text-[11px] text-slate-400">
+                                  {p.massa_grassa_pct ? `Grasso: ${p.massa_grassa_pct}% • Muscolo: ${p.massa_muscolare_kg || '-'}kg • Acqua: ${p.acqua_pct || '-'}%` : p.note || ''}
+                                </p>
+                              </div>
+                              <span className="text-[10px] bg-slate-800 text-slate-300 px-2 py-0.5 rounded-md font-mono">{p.fonte || 'bilancia'}</span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
                     </>
                   )}
                 </div>
