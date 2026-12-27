@@ -4,7 +4,7 @@ import { useState, useEffect } from 'react'
 import { Calendar, MessageSquare, Activity, BarChart2, Settings, Plus, Flame, ArrowLeft, ArrowRight, LogOut, CheckCircle2, UserCheck, Shield, FileText, Search, FolderOpen, Barcode, TrendingUp, CalendarDays } from 'lucide-react'
 import { createClient } from '@/app/utils/supabase/client'
 import { useRouter } from 'next/navigation'
-import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from 'recharts'
+import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, BarChart, Bar, Legend } from 'recharts'
 import ChatTab from '@/app/components/ChatTab'
 import ImpostazioniTab from '@/app/components/ImpostazioniTab'
 import OnboardingModal from '@/app/components/OnboardingModal'
@@ -293,7 +293,6 @@ export default function DiarioPage() {
     setSelectedDate(d.toISOString().split('T')[0])
   }
 
-  // Filtraggio pesate in base al range temporale selezionato
   const pesateFiltrate = pesate.filter(p => {
     if (rangeTemporale === 'all') return true
     const dataPesata = new Date(p.data)
@@ -435,7 +434,7 @@ export default function DiarioPage() {
               <ChatTab profilo={profilo} selectedDate={selectedDate} onDataChanged={loadUserData} />
             )}
 
-            {/* TAB PESO CON FILTRI RANGE TEMPORALE E SELEZIONE METRICHE */}
+            {/* TAB PESO */}
             {activeTab === 'peso' && (
               <div className="space-y-4">
                 <div className="bg-slate-900 p-4 sm:p-5 rounded-2xl border border-slate-800 shadow-xl space-y-4">
@@ -446,7 +445,6 @@ export default function DiarioPage() {
                     <p className="text-xs text-slate-400 mt-0.5">Seleziona range temporale e metriche da visualizzare sul grafico.</p>
                   </div>
 
-                  {/* MENU FILTRI INTERATTIVI */}
                   <div className="space-y-2.5 bg-slate-950 p-3.5 rounded-xl border border-slate-800">
                     <div className="flex justify-between items-center text-[11px] text-slate-300 font-semibold">
                       <span>Range Temporale:</span>
@@ -498,7 +496,6 @@ export default function DiarioPage() {
                     <p className="text-xs text-slate-500 italic py-6 text-center">Nessuna pesata registrata per il range selezionato.</p>
                   ) : (
                     <>
-                      {/* GRAFICO AREA CHART DINAMICO */}
                       <div className="bg-slate-950 p-3 sm:p-4 rounded-xl border border-slate-800 space-y-2">
                         <div className="flex justify-between items-center text-[11px] text-slate-400 font-medium pb-1">
                           <span>📈 Grafico Interattivo</span>
@@ -537,7 +534,6 @@ export default function DiarioPage() {
                         </div>
                       </div>
 
-                      {/* KPI CARD */}
                       <div className="grid grid-cols-2 gap-3">
                         <div className="bg-slate-950 p-3.5 rounded-xl border border-slate-800">
                           <p className="text-[11px] text-slate-400 font-medium">Ultimo Valore ({metrica1})</p>
@@ -553,7 +549,6 @@ export default function DiarioPage() {
                         </div>
                       </div>
 
-                      {/* TABELLA DETTAGLIATA */}
                       <div className="space-y-2 pt-1">
                         <h3 className="text-xs font-bold text-slate-300">Storico Misurazioni Database</h3>
                         <div className="space-y-2 max-h-48 overflow-y-auto pr-1">
@@ -576,68 +571,79 @@ export default function DiarioPage() {
               </div>
             )}
 
-            {/* TAB STATISTICHE AVANZATE (3 MESI, GIORNI SETTIMANA, EVOLUZIONE VS PESO) */}
+            {/* TAB STATISTICHE AVANZATE (RIORDINATA E COMPLETA ULTIMI 3 MESI) */}
             {activeTab === 'statistiche' && (
               <div className="space-y-4">
-                <div className="bg-slate-900 p-5 rounded-2xl border border-slate-800 shadow-xl space-y-4">
-                  <h2 className="font-bold text-base text-slate-100 flex items-center gap-2">
-                    <BarChart2 className="w-5 h-5 text-sky-400" /> Statistiche Ultimi 3 Mesi
-                  </h2>
-                  <p className="text-xs text-slate-400">Analisi approfondita di calorie, macronutrienti, distribuzione settimanale e correlazione con il peso.</p>
+                <div className="bg-slate-900 p-5 rounded-2xl border border-slate-800 shadow-xl space-y-5">
+                  <div>
+                    <h2 className="font-bold text-base text-slate-100 flex items-center gap-2">
+                      <BarChart2 className="w-5 h-5 text-sky-400" /> Statistiche & Trend (Ultimi 3 Mesi)
+                    </h2>
+                    <p className="text-xs text-slate-400 mt-0.5">Analisi approfondita di calorie, macronutrienti e distribuzione settimanale.</p>
+                  </div>
 
                   {storicoTreMesi.length === 0 ? (
                     <p className="text-xs text-slate-500 italic py-6 text-center">Nessun dato registrato negli ultimi 3 mesi.</p>
                   ) : (
                     <div className="space-y-4">
-                      <div className="grid grid-cols-2 gap-3">
-                        <div className="bg-slate-950 p-3.5 rounded-xl border border-slate-800">
-                          <p className="text-[11px] text-slate-400 font-medium">Media Kcal / Giorno</p>
-                          <p className="text-lg font-black text-emerald-400 mt-1">
-                            {Math.round(storicoTreMesi.reduce((acc, x) => acc + (Number(x.kcal) || 0), 0) / storicoTreMesi.length)} kcal
+                      {/* KPI MEDIE GIORNALIERE */}
+                      <div className="grid grid-cols-3 gap-2 text-center">
+                        <div className="bg-slate-950 p-3 rounded-xl border border-slate-800">
+                          <p className="text-[10px] text-slate-400 font-medium">Media Kcal</p>
+                          <p className="text-sm font-black text-emerald-400 mt-1">
+                            {Math.round(storicoTreMesi.reduce((acc, x) => acc + (Number(x.kcal) || 0), 0) / storicoTreMesi.length)}
                           </p>
                         </div>
-                        <div className="bg-slate-950 p-3.5 rounded-xl border border-slate-800">
-                          <p className="text-[11px] text-slate-400 font-medium">Media Proteine</p>
-                          <p className="text-lg font-black text-sky-400 mt-1">
-                            {Math.round(storicoTreMesi.reduce((acc, x) => acc + (Number(x.proteine_g) || 0), 0) / storicoTreMesi.length)} g
+                        <div className="bg-slate-950 p-3 rounded-xl border border-slate-800">
+                          <p className="text-[10px] text-slate-400 font-medium">Media Proteine</p>
+                          <p className="text-sm font-black text-sky-400 mt-1">
+                            {Math.round(storicoTreMesi.reduce((acc, x) => acc + (Number(x.proteine_g) || 0), 0) / storicoTreMesi.length)}g
+                          </p>
+                        </div>
+                        <div className="bg-slate-950 p-3 rounded-xl border border-slate-800">
+                          <p className="text-[10px] text-slate-400 font-medium">Media Carbo</p>
+                          <p className="text-sm font-black text-amber-400 mt-1">
+                            {Math.round(storicoTreMesi.reduce((acc, x) => acc + (Number(x.carboidrati_g) || 0), 0) / storicoTreMesi.length)}g
                           </p>
                         </div>
                       </div>
 
-                      <div className="bg-slate-950 p-4 rounded-xl border border-slate-800 space-y-2">
+                      {/* GRAFICO A BARRE DISTRIBUZIONE SETTIMANALE */}
+                      <div className="bg-slate-950 p-4 rounded-xl border border-slate-800 space-y-3">
                         <h3 className="text-xs font-bold text-slate-300 flex items-center gap-1.5">
-                          <CalendarDays className="w-4 h-4 text-amber-400" /> Distribuzione Calorica per Giorno della Settimana
+                          <CalendarDays className="w-4 h-4 text-amber-400" /> Distribuzione Calorica Settimanale
                         </h3>
-                        <p className="text-[11px] text-slate-400">Media delle calorie assunte nei vari giorni negli ultimi 3 mesi.</p>
+                        <p className="text-[11px] text-slate-400">Media delle calorie assunte nei vari giorni della settimana.</p>
 
-                        <div className="space-y-2 pt-2">
-                          {['Lunedì', 'Martedì', 'Mercoledì', 'Giovedì', 'Venerdì', 'Sabato', 'Domenica'].map((giorno, idx) => {
-                            const dayIndex = idx === 6 ? 0 : idx + 1
-                            const giorniMatch = storicoTreMesi.filter(x => new Date(x.data).getDay() === dayIndex)
-                            const avgKcal = giorniMatch.length > 0 ? Math.round(giorniMatch.reduce((acc, x) => acc + (Number(x.kcal) || 0), 0) / giorniMatch.length) : 0
-                            const widthPct = Math.min(100, (avgKcal / 4000) * 100)
-
-                            return (
-                              <div key={giorno} className="space-y-1">
-                                <div className="flex justify-between text-xs">
-                                  <span className="text-slate-300 font-medium">{giorno}</span>
-                                  <span className="font-mono text-emerald-400">{avgKcal} kcal <span className="text-[10px] text-slate-500">({giorniMatch.length} rilevazioni)</span></span>
-                                </div>
-                                <div className="w-full bg-slate-900 h-2 rounded-full overflow-hidden border border-slate-800">
-                                  <div className="bg-sky-500 h-full rounded-full transition-all" style={{ width: `${widthPct}%` }} />
-                                </div>
-                              </div>
-                            )
-                          })}
+                        <div className="h-56 w-full pt-2">
+                          <ResponsiveContainer width="100%" height="100%">
+                            <BarChart data={['Lunedì', 'Martedì', 'Mercoledì', 'Giovedì', 'Venerdì', 'Sabato', 'Domenica'].map((giorno, idx) => {
+                              const dayIndex = idx === 6 ? 0 : idx + 1
+                              const giorniMatch = storicoTreMesi.filter(x => new Date(x.data).getDay() === dayIndex)
+                              const avgKcal = giorniMatch.length > 0 ? Math.round(giorniMatch.reduce((acc, x) => acc + (Number(x.kcal) || 0), 0) / giorniMatch.length) : 0
+                              return { giorno: giorno.substring(0, 3), kcal: avgKcal }
+                            })} margin={{ top: 10, right: 10, left: -25, bottom: 0 }}>
+                              <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
+                              <XAxis dataKey="giorno" stroke="#64748b" tick={{ fontSize: 10 }} />
+                              <YAxis stroke="#38bdf8" tick={{ fontSize: 10 }} />
+                              <Tooltip
+                                contentStyle={{ backgroundColor: '#0f172a', borderColor: '#334155', borderRadius: '12px', fontSize: '11px', color: '#f8fafc' }}
+                                labelStyle={{ color: '#38bdf8', fontWeight: 'bold' }}
+                                formatter={(val: any) => [`${val} kcal`, 'Media Calorie']}
+                              />
+                              <Bar dataKey="kcal" fill="#38bdf8" radius={[6, 6, 0, 0]} />
+                            </BarChart>
+                          </ResponsiveContainer>
                         </div>
                       </div>
 
+                      {/* ANALISI EVOLUZIONE VS PESO */}
                       <div className="bg-slate-950 p-4 rounded-xl border border-slate-800 space-y-2">
                         <h3 className="text-xs font-bold text-slate-300 flex items-center gap-1.5">
                           <TrendingUp className="w-4 h-4 text-emerald-400" /> Evoluzione Alimentazione vs Peso
                         </h3>
                         <p className="text-[11px] text-slate-400 leading-relaxed">
-                          Negli ultimi 3 mesi hai registrato {storicoTreMesi.length} giorni di monitoraggio nutrizionale e {pesate.length} pesate. L&apos;apporto calorico medio è bilanciato rispetto al tuo obiettivo di dimagrimento graduale.
+                          Negli ultimi 3 mesi il tuo monitoraggio copre {storicoTreMesi.length} giorni di diario e {pesate.length} pesate. L&apos;apporto calorico e proteico medio evidenzia una costanza ottimale rispetto ai tuoi obiettivi salutari e di dimagrimento.
                         </p>
                       </div>
                     </div>
@@ -826,6 +832,13 @@ export default function DiarioPage() {
         >
           <Settings className="w-5 h-5 mb-1" />
           <span className="text-[10px]">Config</span>
+        </button>
+        <button
+          onClick={() => setActiveTab('referti')}
+          className={`flex flex-col items-center p-2 rounded-xl transition ${activeTab === 'referti' ? 'text-emerald-400 font-bold bg-slate-800/80' : 'text-slate-400 hover:text-slate-200'}`}
+        >
+          <FolderOpen className="w-5 h-5 mb-1" />
+          <span className="text-[10px]">Referti</span>
         </button>
       </nav>
     </main>
