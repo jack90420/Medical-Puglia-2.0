@@ -24,6 +24,11 @@ export default function DiarioPage() {
   const [storicoTreMesi, setStoricoTreMesi] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
 
+  // Filtri avanzati per il grafico dei pesi
+  const [rangeTemporale, setRangeTemporale] = useState<'1m' | '3m' | '6m' | 'all'>('3m')
+  const [metrica1, setMetrica1] = useState<string>('peso_kg')
+  const [metrica2, setMetrica2] = useState<string>('massa_grassa_pct')
+
   const [medicoInput, setMedicoInput] = useState('')
   const [richiestaInviata, setRichiestaInviata] = useState(false)
   const [medicoCorrente, setMedicoCorrente] = useState<any>(null)
@@ -288,6 +293,17 @@ export default function DiarioPage() {
     setSelectedDate(d.toISOString().split('T')[0])
   }
 
+  // Filtraggio pesate in base al range temporale selezionato
+  const pesateFiltrate = pesate.filter(p => {
+    if (rangeTemporale === 'all') return true
+    const dataPesata = new Date(p.data)
+    const soglia = new Date()
+    if (rangeTemporale === '1m') soglia.setMonth(soglia.getMonth() - 1)
+    if (rangeTemporale === '3m') soglia.setMonth(soglia.getMonth() - 3)
+    if (rangeTemporale === '6m') soglia.setMonth(soglia.getMonth() - 6)
+    return dataPesata >= soglia
+  })
+
   if (profilo?.ruolo === 'medico') {
     return <MedicoDashboard profilo={profilo} onLogout={handleLogout} />
   }
@@ -419,7 +435,7 @@ export default function DiarioPage() {
               <ChatTab profilo={profilo} selectedDate={selectedDate} onDataChanged={loadUserData} />
             )}
 
-            {/* TAB PESO CON AREA CHART ESPANSA E OTTIMIZZATA PER MOBILE */}
+            {/* TAB PESO CON FILTRI RANGE TEMPORALE E SELEZIONE METRICHE */}
             {activeTab === 'peso' && (
               <div className="space-y-4">
                 <div className="bg-slate-900 p-4 sm:p-5 rounded-2xl border border-slate-800 shadow-xl space-y-4">
@@ -427,41 +443,95 @@ export default function DiarioPage() {
                     <h2 className="font-bold text-base text-slate-100 flex items-center gap-2">
                       <TrendingUp className="w-5 h-5 text-emerald-400" /> Trend Pondo-Corporeo Interattivo
                     </h2>
-                    <p className="text-xs text-slate-400 mt-0.5">Tocca i punti sul grafico per leggere peso e grasso con precisione.</p>
+                    <p className="text-xs text-slate-400 mt-0.5">Seleziona range temporale e metriche da visualizzare sul grafico.</p>
                   </div>
 
-                  {pesate.length === 0 ? (
-                    <p className="text-xs text-slate-500 italic py-6 text-center">Nessuna pesata registrata.</p>
+                  {/* MENU FILTRI INTERATTIVI */}
+                  <div className="space-y-2.5 bg-slate-950 p-3.5 rounded-xl border border-slate-800">
+                    <div className="flex justify-between items-center text-[11px] text-slate-300 font-semibold">
+                      <span>Range Temporale:</span>
+                      <div className="flex gap-1">
+                        {(['1m', '3m', '6m', 'all'] as const).map(r => (
+                          <button
+                            key={r}
+                            onClick={() => setRangeTemporale(r)}
+                            className={`px-2.5 py-1 rounded-lg text-[10px] font-bold uppercase transition ${rangeTemporale === r ? 'bg-emerald-600 text-white shadow' : 'bg-slate-800 text-slate-400 hover:text-slate-200'}`}
+                          >
+                            {r}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2 pt-2 border-t border-slate-800">
+                      <div>
+                        <label className="text-[10px] text-slate-400 block mb-1 font-medium">Metrica Principale</label>
+                        <select
+                          value={metrica1}
+                          onChange={e => setMetrica1(e.target.value)}
+                          className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-emerald-500"
+                        >
+                          <option value="peso_kg">Peso (kg)</option>
+                          <option value="massa_grassa_pct">Massa Grassa (%)</option>
+                          <option value="massa_muscolare_kg">Massa Muscolare (kg)</option>
+                          <option value="acqua_pct">Acqua Corporea (%)</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label className="text-[10px] text-slate-400 block mb-1 font-medium">Seconda Metrica</label>
+                        <select
+                          value={metrica2}
+                          onChange={e => setMetrica2(e.target.value)}
+                          className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-emerald-500"
+                        >
+                          <option value="none">Nessuna</option>
+                          <option value="massa_grassa_pct">Massa Grassa (%)</option>
+                          <option value="massa_muscolare_kg">Massa Muscolare (kg)</option>
+                          <option value="acqua_pct">Acqua Corporea (%)</option>
+                          <option value="peso_kg">Peso (kg)</option>
+                        </select>
+                      </div>
+                    </div>
+                  </div>
+
+                  {pesateFiltrate.length === 0 ? (
+                    <p className="text-xs text-slate-500 italic py-6 text-center">Nessuna pesata registrata per il range selezionato.</p>
                   ) : (
                     <>
-                      {/* GRAFICO AREA CHART ESPANSO (OTTIMIZZATO PER SCHERMI MOBILI) */}
+                      {/* GRAFICO AREA CHART DINAMICO */}
                       <div className="bg-slate-950 p-3 sm:p-4 rounded-xl border border-slate-800 space-y-2">
                         <div className="flex justify-between items-center text-[11px] text-slate-400 font-medium pb-1">
-                          <span>📊 Peso (kg) • Area Trend</span>
-                          <span className="text-emerald-400 font-mono font-bold">Ultimo: {pesate[pesate.length - 1]?.peso_kg} kg</span>
+                          <span>📈 Grafico Interattivo</span>
+                          <span className="text-emerald-400 font-mono font-bold">Rilevazioni: {pesateFiltrate.length}</span>
                         </div>
 
                         <div className="h-72 w-full pt-3 pb-1">
                           <ResponsiveContainer width="100%" height="100%">
-                            <AreaChart data={pesate} margin={{ top: 10, right: 10, left: -25, bottom: 0 }}>
+                            <AreaChart data={pesateFiltrate} margin={{ top: 10, right: 10, left: -25, bottom: 0 }}>
                               <defs>
-                                <linearGradient id="colorPeso" x1="0" y1="0" x2="0" y2="1">
+                                <linearGradient id="colorM1" x1="0" y1="0" x2="0" y2="1">
                                   <stop offset="5%" stopColor="#34d399" stopOpacity={0.4}/>
                                   <stop offset="95%" stopColor="#34d399" stopOpacity={0.0}/>
+                                </linearGradient>
+                                <linearGradient id="colorM2" x1="0" y1="0" x2="0" y2="1">
+                                  <stop offset="5%" stopColor="#fbbf24" stopOpacity={0.4}/>
+                                  <stop offset="95%" stopColor="#fbbf24" stopOpacity={0.0}/>
                                 </linearGradient>
                               </defs>
                               <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
                               <XAxis dataKey="data" stroke="#64748b" tick={{ fontSize: 9 }} />
-                              <YAxis stroke="#34d399" domain={['dataMin - 1', 'dataMax + 1']} tick={{ fontSize: 9 }} />
+                              <YAxis yAxisId="left" stroke="#34d399" domain={['dataMin - 1', 'dataMax + 1']} tick={{ fontSize: 9 }} />
+                              {metrica2 !== 'none' && (
+                                <YAxis yAxisId="right" orientation="right" stroke="#fbbf24" domain={['dataMin - 1', 'dataMax + 1']} tick={{ fontSize: 9 }} />
+                              )}
                               <Tooltip
                                 contentStyle={{ backgroundColor: '#0f172a', borderColor: '#334155', borderRadius: '12px', fontSize: '11px', color: '#f8fafc' }}
                                 labelStyle={{ color: '#34d399', fontWeight: 'bold', marginBottom: '4px' }}
-                                formatter={(value: any, name: any) => [
-                                  `${value} ${name === 'peso_kg' ? 'kg' : '%'}`,
-                                  name === 'peso_kg' ? 'Peso' : 'Massa Grassa'
-                                ]}
                               />
-                              <Area type="monotone" dataKey="peso_kg" name="peso_kg" stroke="#34d399" strokeWidth={3} fillOpacity={1} fill="url(#colorPeso)" dot={{ r: 4, fill: '#34d399' }} activeDot={{ r: 8 }} />
+                              <Area yAxisId="left" type="monotone" dataKey={metrica1} name={metrica1} stroke="#34d399" strokeWidth={3} fillOpacity={1} fill="url(#colorM1)" dot={{ r: 4, fill: '#34d399' }} activeDot={{ r: 8 }} />
+                              {metrica2 !== 'none' && (
+                                <Area yAxisId="right" type="monotone" dataKey={metrica2} name={metrica2} stroke="#fbbf24" strokeWidth={2} fillOpacity={1} fill="url(#colorM2)" dot={{ r: 3, fill: '#fbbf24' }} />
+                              )}
                             </AreaChart>
                           </ResponsiveContainer>
                         </div>
@@ -470,16 +540,16 @@ export default function DiarioPage() {
                       {/* KPI CARD */}
                       <div className="grid grid-cols-2 gap-3">
                         <div className="bg-slate-950 p-3.5 rounded-xl border border-slate-800">
-                          <p className="text-[11px] text-slate-400 font-medium">Peso Attuale</p>
-                          <p className="text-lg font-black text-emerald-400 mt-0.5">{pesate[pesate.length - 1]?.peso_kg} kg</p>
-                          <p className="text-[10px] text-slate-500">{pesate[pesate.length - 1]?.data}</p>
+                          <p className="text-[11px] text-slate-400 font-medium">Ultimo Valore ({metrica1})</p>
+                          <p className="text-lg font-black text-emerald-400 mt-0.5">
+                            {pesateFiltrate[pesateFiltrate.length - 1]?.[metrica1] || '-'} {metrica1.includes('peso') || metrica1.includes('muscolare') ? 'kg' : '%'}
+                          </p>
+                          <p className="text-[10px] text-slate-500">{pesateFiltrate[pesateFiltrate.length - 1]?.data}</p>
                         </div>
                         <div className="bg-slate-950 p-3.5 rounded-xl border border-slate-800">
-                          <p className="text-[11px] text-slate-400 font-medium">Variazione Totale</p>
-                          <p className="text-lg font-black text-sky-400 mt-0.5">
-                            {Math.round(((pesate[pesate.length - 1]?.peso_kg || 0) - (pesate[0]?.peso_kg || 0)) * 10) / 10} kg
-                          </p>
-                          <p className="text-[10px] text-slate-500">Da {pesate[0]?.peso_kg} kg iniziali</p>
+                          <p className="text-[11px] text-slate-400 font-medium">Rilevazioni nel Range</p>
+                          <p className="text-lg font-black text-sky-400 mt-0.5">{pesateFiltrate.length}</p>
+                          <p className="text-[10px] text-slate-500">Filtro: {rangeTemporale.toUpperCase()}</p>
                         </div>
                       </div>
 
@@ -487,7 +557,7 @@ export default function DiarioPage() {
                       <div className="space-y-2 pt-1">
                         <h3 className="text-xs font-bold text-slate-300">Storico Misurazioni Database</h3>
                         <div className="space-y-2 max-h-48 overflow-y-auto pr-1">
-                          {pesate.slice().reverse().map(p => (
+                          {pesateFiltrate.slice().reverse().map(p => (
                             <div key={p.id} className="bg-slate-950 p-3 rounded-xl border border-slate-800 flex justify-between items-center text-xs">
                               <div>
                                 <p className="font-bold text-slate-100">{p.peso_kg} kg <span className="text-[10px] text-emerald-400 font-normal">({p.data})</span></p>
