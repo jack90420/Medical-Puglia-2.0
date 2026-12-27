@@ -1,23 +1,76 @@
 'use client'
 
-import { useState } from 'react'
-import { Scan, Barcode, X, Plus, CheckCircle2 } from 'lucide-react'
+import { useState, useEffect, useRef } from 'react'
+import { Scan, Barcode, X, Plus, CheckCircle2, Camera, StopCircle } from 'lucide-react'
+import { BrowserMultiFormatReader } from '@zxing/library'
 
 export default function BarcodeScannerModal({ onClose, onFoodFound }: { onClose: () => void, onFoodFound: (food: any) => void }) {
   const [barcodeInput, setBarcodeInput] = useState('')
   const [loading, setLoading] = useState(false)
   const [product, setProduct] = useState<any>(null)
   const [error, setError] = useState<string | null>(null)
+  const [scanning, setScanning] = useState(false)
+  const videoRef = useRef<HTMLVideoElement>(null)
+  const codeReaderRef = useRef<BrowserMultiFormatReader | null>(null)
+
+  useEffect(() => {
+    return () => {
+      stopCameraScan()
+    }
+  }, [])
+
+  async function startCameraScan() {
+    setError(null)
+    setScanning(true)
+    try {
+      const codeReader = new BrowserMultiFormatReader()
+      codeReaderRef.current = codeReader
+      const videoInputDevices = await codeReader.listVideoInputDevices()
+
+      if (videoInputDevices.length === 0) {
+        setError('Nessuna fotocamera rilevata sul dispositivo.')
+        setScanning(false)
+        return
+      }
+
+      // Usa la fotocamera posteriore se disponibile
+      const selectedDeviceId = videoInputDevices.find(d => d.label.toLowerCase().includes('back') || d.label.toLowerCase().includes('posteriore'))?.deviceId || videoInputDevices[0].deviceId
+
+      codeReader.decodeFromVideoDevice(selectedDeviceId, videoRef.current!, (result, err) => {
+        if (result) {
+          const scannedText = result.getText()
+          setBarcodeInput(scannedText)
+          stopCameraScan()
+          fetchProductByBarcode(scannedText)
+        }
+      })
+    } catch (e: any) {
+      setError(`Errore accesso fotocamera: ${e.message}`)
+      setScanning(false)
+    }
+  }
+
+  function stopCameraScan() {
+    if (codeReaderRef.current) {
+      codeReaderRef.current.reset()
+      codeReaderRef.current = null
+    }
+    setScanning(false)
+  }
 
   async function handleSearchBarcode(e: React.FormEvent) {
     e.preventDefault()
     if (!barcodeInput.trim()) return
+    await fetchProductByBarcode(barcodeInput.trim())
+  }
+
+  async function fetchProductByBarcode(code: string) {
     setLoading(true)
     setError(null)
     setProduct(null)
 
     try {
-      const res = await fetch(`/api/food-search?barcode=${encodeURIComponent(barcodeInput.trim())}`)
+      const res = await fetch(`/api/food-search?barcode=${encodeURIComponent(code)}`)
       const data = await res.json()
       if (data.success && data.product) {
         setProduct(data.product)
@@ -35,28 +88,54 @@ export default function BarcodeScannerModal({ onClose, onFoodFound }: { onClose:
       <div className="bg-slate-800 p-6 rounded-2xl w-full max-w-md border border-slate-700 space-y-5 shadow-2xl">
         <div className="flex justify-between items-center">
           <h3 className="font-bold text-lg text-slate-100 flex items-center gap-2">
-            <Barcode className="w-6 h-6 text-emerald-400" /> Scanner Codice a Barre
+            <Barcode className="w-6 h-6 text-emerald-400" /> Scanner Codice a Barre & OpenFoodFacts
           </h3>
-          <button onClick={onClose} className="p-1 hover:bg-slate-700 rounded-lg text-slate-400 hover:text-white">
+          <button onClick={() => { stopCameraScan(); onClose(); }} className="p-1 hover:bg-slate-700 rounded-lg text-slate-400 hover:text-white">
             <X className="w-5 h-5" />
           </button>
         </div>
 
         <p className="text-xs text-slate-400">
-          Inserisci o scansiona il codice a barre numerico (EAN/UPC) del prodotto alimentare per calcolare automaticamente calorie e macronutrienti.
+          Inquadra il codice a barre del prodotto alimentare con la fotocamera o inseriscilo manualmente per calcolare istantaneamente calorie e macro tramite OpenFoodFacts.
         </p>
+
+        {/* FOTOCAMERA SCANNER */}
+        <div className="space-y-3">
+          {scanning ? (
+            <div className="relative bg-black rounded-xl overflow-hidden border border-emerald-500/50 aspect-video flex items-center justify-center">
+              <video ref={videoRef} className="w-full h-full object-cover" />
+              <div className="absolute inset-0 border-2 border-dashed border-emerald-400/60 m-8 rounded-lg pointer-events-none flex items-center justify-center">
+                <span className="text-[11px] bg-black/60 text-emerald-300 px-3 py-1 rounded-full">Inquadra il codice a barre...</span>
+              </div>
+              <button
+                type="button"
+                onClick={stopCameraScan}
+                className="absolute bottom-3 bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold px-4 py-2 rounded-xl shadow flex items-center gap-1.5"
+              >
+                <StopCircle className="w-4 h-4" /> Chiudi Fotocamera
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={startCameraScan}
+              className="w-full bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold py-3 rounded-xl text-xs transition shadow flex items-center justify-center gap-2"
+            >
+              <Camera className="w-4 h-4" /> Avvia Fotocamera per Scansione
+            </button>
+          )}
+        </div>
 
         <form onSubmit={handleSearchBarcode} className="space-y-3">
           <div>
-            <label className="text-xs text-slate-400">Codice a barre (es. 8001505005826)</label>
+            <label className="text-xs text-slate-400">Oppure inserisci il codice numerico (es. 8001505005826)</label>
             <div className="flex gap-2 mt-1">
               <input
                 type="text"
                 value={barcodeInput}
                 onChange={e => setBarcodeInput(e.target.value)}
-                placeholder="Inserisci codice..."
+                placeholder="Codice a barre..."
                 required
-                autoFocus
                 className="flex-1 bg-slate-900 border border-slate-700 rounded-xl px-4 py-3 text-sm font-mono text-slate-100 focus:outline-none focus:border-emerald-500"
               />
               <button
@@ -100,7 +179,7 @@ export default function BarcodeScannerModal({ onClose, onFoodFound }: { onClose:
               </div>
             </div>
             <button
-              onClick={() => onFoodFound(product)}
+              onClick={() => { stopCameraScan(); onFoodFound(product); }}
               className="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-2.5 rounded-xl text-xs transition shadow flex items-center justify-center gap-1.5"
             >
               <Plus className="w-4 h-4" /> Aggiungi al Diario
