@@ -110,12 +110,12 @@ export default function DiarioPage() {
   }
 
   async function loadDatiProfilo(profiloId: string) {
-    const { data: pastiData } = await supabase
-      .from('pasti')
+    const { data: diarioData } = await supabase
+      .from('diario_giornaliero')
       .select('*')
       .eq('profilo_id', profiloId)
       .eq('data', selectedDate)
-    setPasti(pastiData || [])
+    setPasti(diarioData || [])
 
     const { data: pesateData } = await supabase
       .from('pesate')
@@ -158,16 +158,15 @@ export default function DiarioPage() {
 
   async function handleSelectFoodFromSearch(food: any) {
     if (!profilo) return
-    await supabase.from('pasti').insert({
+    await supabase.from('diario_giornaliero').insert({
       profilo_id: profilo.id,
       data: selectedDate,
-      tipo_pasto: tipoPastoInput,
-      descrizione: `${food.name} (${food.brand})`,
       kcal: food.kcal || 0,
       proteine_g: food.proteine_g || 0,
       carboidrati_g: food.carboidrati_g || 0,
       grassi_g: food.grassi_g || 0,
-      stimato: false
+      note: `${food.name} (${food.brand})`,
+      valori_stimati: false
     })
     setShowFoodSearchModal(false)
     loadUserData()
@@ -192,16 +191,15 @@ export default function DiarioPage() {
     e.preventDefault()
     if (!profilo) return
 
-    await supabase.from('pasti').insert({
+    await supabase.from('diario_giornaliero').insert({
       profilo_id: profilo.id,
       data: selectedDate,
-      tipo_pasto: tipoPastoInput,
-      descrizione: descPastoInput || 'Pasto manuale',
+      note: descPastoInput || 'Pasto manuale',
       kcal: Number(kcalPastoInput) || 0,
       proteine_g: Number(protPastoInput) || 0,
       carboidrati_g: Number(carbPastoInput) || 0,
       grassi_g: Number(grassPastoInput) || 0,
-      stimato: false
+      valori_stimati: false
     })
 
     setShowAddPasto(false)
