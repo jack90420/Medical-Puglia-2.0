@@ -409,20 +409,26 @@ export default function DiarioPage() {
                     )}
                   </div>
 
-                  <div className="flex gap-2 pt-1">
+                  <div className="grid grid-cols-2 gap-2 pt-1">
                     <button
                       onClick={() => setShowAddPasto(true)}
-                      className="flex-1 bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold py-2.5 px-3 rounded-xl text-xs transition border border-slate-700 flex items-center justify-center gap-1.5"
+                      className="bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold py-2.5 px-3 rounded-xl text-xs transition border border-slate-700 flex items-center justify-center gap-1.5"
                     >
                       <Plus className="w-4 h-4 text-emerald-400" /> Aggiungi Pasto
                     </button>
                     <button
                       onClick={() => setShowFoodSearchModal(true)}
-                      className="flex-1 bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold py-2.5 px-3 rounded-xl text-xs transition border border-slate-700 flex items-center justify-center gap-1.5"
+                      className="bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold py-2.5 px-3 rounded-xl text-xs transition border border-slate-700 flex items-center justify-center gap-1.5"
                     >
                       🔍 Cerca Database
                     </button>
                   </div>
+                  <button
+                    onClick={() => setShowBarcodeModal(true)}
+                    className="w-full bg-slate-800 hover:bg-slate-700 text-emerald-400 font-semibold py-2.5 px-3 rounded-xl text-xs transition border border-emerald-500/30 flex items-center justify-center gap-2 shadow"
+                  >
+                    <Barcode className="w-4 h-4" /> Scansiona Codice a Barre (Fotocamera)
+                  </button>
 
                   <button
                     onClick={handleChiudiGiornata}
