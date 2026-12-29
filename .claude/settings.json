@@ -7,8 +7,11 @@
       "Bash(npm *)",
       "Bash(npx next *)",
       "Bash(npx supabase *)",
-      "Bash(cd android/twa && ./gradlew *)",   <-- AGGIUNTA
-      "Bash(gradlew *)"                         <-- AGGIUNTA
+      "Bash(cd android/twa && ./gradlew *)",
+      "Bash(gradlew *)",
+      "Bash(gh *)",
+      "Bash(gh release *)",
+      "PowerShell(gh *)"
     ]
   }
 }

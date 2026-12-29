@@ -21,7 +21,7 @@ plugins {
 }
 
 def twaManifest = [
-    applicationId: 'com.medicalpuglia.app',
+    applicationId: 'com.happydoctor.app',
     hostName: 'medical-puglia-app.vercel.app', // The domain being opened in the TWA.
     launchUrl: '/', // The start path for the TWA. Must be relative to the domain.
     name: 'HappyDoctor - Assistente Salute & Nutrizione', // The application name.
@@ -52,9 +52,9 @@ def twaManifest = [
 
 android {
     compileSdkVersion 36
-    namespace "com.medicalpuglia.app"
+    namespace "com.happydoctor.app"
     defaultConfig {
-        applicationId "com.medicalpuglia.app"
+        applicationId "com.happydoctor.app"
         minSdkVersion 24
         targetSdkVersion 36
         versionCode 1
