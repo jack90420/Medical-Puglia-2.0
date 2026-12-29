@@ -24,8 +24,8 @@ def twaManifest = [
     applicationId: 'com.medicalpuglia.app',
     hostName: 'medical-puglia-app.vercel.app', // The domain being opened in the TWA.
     launchUrl: '/', // The start path for the TWA. Must be relative to the domain.
-    name: 'Diario Alimentare AI', // The application name.
-    launcherName: 'Diario AI', // The name shown on the Android Launcher.
+    name: 'HappyDoctor - Assistente Salute & Nutrizione', // The application name.
+    launcherName: 'HappyDoctor', // The name shown on the Android Launcher.
     themeColor: '#0F172A', // The color used for the status bar.
     themeColorDark: '#0F172A', // The color used for the dark status bar.
     navigationColor: '#0F172A', // The color used for the navigation bar.

@@ -1,0 +1,7 @@
+{
+  "permissions": {
+    "allow": [
+      "PowerShell(git clone https://github.com/google/elephant-goldfish-model.git c:\\\\Users\\\\acalo\\\\Desktop\\\\Progetti\\\\Medical-Puglia-2.0\\\\elephant-goldfish-model)"
+    ]
+  }
+}

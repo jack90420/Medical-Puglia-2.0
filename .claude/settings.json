@@ -5,7 +5,10 @@
       "Bash(npx vercel *)",
       "Bash(git *)",
       "Bash(npm *)",
-      "Bash(npx next *)"
+      "Bash(npx next *)",
+      "Bash(npx supabase *)",
+      "Bash(cd android/twa && ./gradlew *)",   <-- AGGIUNTA
+      "Bash(gradlew *)"                         <-- AGGIUNTA
     ]
   }
 }
