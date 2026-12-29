@@ -25,31 +25,26 @@ export async function POST(request: Request) {
     const { message, data_corrente } = body
     const dataOggi = data_corrente || new Date().toISOString().split('T')[0]
 
+    // Recuperiamo la chiave API salvata per l'utente dalla tabella user_api_keys
     const { data: apiData } = await supabase
       .from('user_api_keys')
-      .select('chiave_cifrata, modello_preferito')
+      .select('provider, chiave_cifrata, modello_preferito')
       .eq('profilo_id', profilo.id)
       .single()
 
     if (!apiData || !apiData.chiave_cifrata) {
       return NextResponse.json({
         success: false,
-        error: 'Chiave API non configurata. Vai nelle Impostazioni per inserire la tua chiave OpenRouter o collegare Antigravity.'
+        error: 'Nessuna chiave API configurata. Vai nella sezione Impostazioni per inserire e testare il tuo token AI.'
       }, { status: 400 })
     }
 
     const apiKey = decryptApiKey(apiData.chiave_cifrata)
-    let modelloUsato = apiData.modello_preferito || 'anthropic/claude-3.5-sonnet'
+    const provider = apiData.provider || 'openrouter'
+    const modelloUsato = apiData.modello_preferito || 'anthropic/claude-3.5-sonnet'
 
-    // Normalizzazione modello per OpenRouter
-    if (modelloUsato.includes('antigravity') || modelloUsato.includes('claude-5')) {
-      modelloUsato = 'anthropic/claude-3.5-sonnet'
-    }
-
-    const apiEndpoint = 'https://openrouter.ai/api/v1/chat/completions'
-
-    const systemPrompt = `Sei l'assistente nutrizionale personale intelligente di Medical Puglia 2.0.
-Analizza la richiesta dell'utente e rispondi ESCLUSIVAMENTE in formato JSON valido (senza markdown extra se non necessario) con questa struttura:
+    const systemPrompt = `Sei l'assistente nutrizionale personale intelligente di HappyDoctor (Medical Puglia 2.0).
+Analizza la richiesta dell'utente e rispondi ESCLUSIVAMENTE in formato JSON valido con questa struttura esatta:
 {
   "risposta_testo": "Messaggio empatico di risposta all'utente con il riepilogo e i calcoli nutrizionali stimati",
   "azione": "AGGIUNGI_PASTO" | "AGGIUNGI_PESO" | "NESSUNA",
@@ -72,34 +67,75 @@ REGOLE IMPORTANTI:
 3. Per qualsiasi altra domanda, imposta "azione" a "NESSUNA" e rispondi cordialmente in "risposta_testo".
 4. Restituisci SOLO JSON puro.`
 
-    const aiRes = await fetch(apiEndpoint, {
-      method: 'POST',
-      headers: {
-        'Authorization': 'Bearer ' + apiKey,
-        'HTTP-Referer': 'https://medical-puglia-app.vercel.app',
-        'X-Title': 'Medical Puglia Diario AI',
-        'Content-Type': 'application/json'
-      },
-      body: JSON.stringify({
-        model: modelloUsato,
-        messages: [
-          { role: 'system', content: systemPrompt },
-          { role: 'user', content: message }
-        ],
-        temperature: 0.3
+    let aiContent = '{}'
+
+    if (provider === 'anthropic') {
+      const res = await fetch('https://api.anthropic.com/v1/messages', {
+        method: 'POST',
+        headers: {
+          'x-api-key': apiKey,
+          'anthropic-version': '2023-06-01',
+          'content-type': 'application/json'
+        },
+        body: JSON.stringify({
+          model: modelloUsato.includes('claude') ? modelloUsato : 'claude-3-5-sonnet-20241022',
+          max_tokens: 1000,
+          system: systemPrompt,
+          messages: [{ role: 'user', content: message }]
+        })
       })
-    })
-
-    const aiData = await aiRes.json()
-
-    if (!aiRes.ok) {
-      return NextResponse.json({
-        success: false,
-        error: aiData.error?.message || 'Errore nella comunicazione con il provider AI tramite OpenRouter.'
-      }, { status: 500 })
+      const data = await res.json()
+      if (!res.ok) {
+        return NextResponse.json({ success: false, error: data.error?.message || 'Errore Anthropic API.' }, { status: 500 })
+      }
+      aiContent = data.content?.[0]?.text || '{}'
+    } else if (provider === 'openai' || provider === 'nvidia') {
+      const url = provider === 'nvidia' ? 'https://integrate.api.nvidia.com/v1/chat/completions' : 'https://api.openai.com/v1/chat/completions'
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${apiKey}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          model: modelloUsato,
+          messages: [
+            { role: 'system', content: systemPrompt },
+            { role: 'user', content: message }
+          ],
+          temperature: 0.3
+        })
+      })
+      const data = await res.json()
+      if (!res.ok) {
+        return NextResponse.json({ success: false, error: data.error?.message || `Errore ${provider} API.` }, { status: 500 })
+      }
+      aiContent = data.choices?.[0]?.message?.content || '{}'
+    } else {
+      // OpenRouter (default)
+      const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${apiKey}`,
+          'HTTP-Referer': 'https://happydoctor.app',
+          'X-Title': 'HappyDoctor AI',
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          model: modelloUsato,
+          messages: [
+            { role: 'system', content: systemPrompt },
+            { role: 'user', content: message }
+          ],
+          temperature: 0.3
+        })
+      })
+      const data = await res.json()
+      if (!res.ok) {
+        return NextResponse.json({ success: false, error: data.error?.message || 'Errore OpenRouter API.' }, { status: 500 })
+      }
+      aiContent = data.choices?.[0]?.message?.content || '{}'
     }
-
-    const aiContent = aiData.choices?.[0]?.message?.content || '{}'
 
     let parsedResponse: any = {}
     try {
@@ -134,15 +170,13 @@ REGOLE IMPORTANTI:
       })
     }
 
-    // Salvataggio dei messaggi nella chat history se la tabella esiste
+    // Salvataggio cronologia chat
     try {
       await supabase.from('chat_messages').insert([
         { profilo_id: profilo.id, data: dataOggi, ruolo: 'user', contenuto: message },
         { profilo_id: profilo.id, data: dataOggi, ruolo: 'assistant', contenuto: parsedResponse.risposta_testo || 'Operazione completata.' }
       ])
-    } catch (err) {
-      // Tabella chat_messages opzionale o in fase di migrazione
-    }
+    } catch (err) {}
 
     return NextResponse.json({
       success: true,
