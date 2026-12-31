@@ -21,10 +21,10 @@ plugins {
 }
 
 def twaManifest = [
-    applicationId: 'com.happydoctor.app',
+    applicationId: 'com.medicalpuglia.app',
     hostName: 'medical-puglia-app.vercel.app', // The domain being opened in the TWA.
     launchUrl: '/', // The start path for the TWA. Must be relative to the domain.
-    name: 'HappyDoctor - Assistente Salute & Nutrizione', // The application name.
+    name: 'Medical Puglia - HappyDoctor', // The application name.
     launcherName: 'HappyDoctor', // The name shown on the Android Launcher.
     themeColor: '#0F172A', // The color used for the status bar.
     themeColorDark: '#0F172A', // The color used for the dark status bar.
@@ -52,9 +52,9 @@ def twaManifest = [
 
 android {
     compileSdkVersion 36
-    namespace "com.happydoctor.app"
+    namespace "com.medicalpuglia.app"
     defaultConfig {
-        applicationId "com.happydoctor.app"
+        applicationId "com.medicalpuglia.app"
         minSdkVersion 24
         targetSdkVersion 36
         versionCode 1

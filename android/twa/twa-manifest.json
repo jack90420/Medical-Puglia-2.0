@@ -1,7 +1,7 @@
 {
-  "packageId": "com.happydoctor.app",
+  "packageId": "com.medicalpuglia.app",
   "host": "medical-puglia-app.vercel.app",
-  "name": "HappyDoctor - Assistente Salute & Nutrizione",
+  "name": "Medical Puglia - HappyDoctor",
   "launcherName": "HappyDoctor",
   "display": "standalone",
   "themeColor": "#0f172a",
